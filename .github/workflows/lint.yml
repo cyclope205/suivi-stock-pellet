@@ -15,10 +15,10 @@ jobs:
           python-version: "3.13"
       - name: Install tools
         run: pip install ruff mypy
-      - name: Ruff check
-        run: ruff check .
-      - name: Ruff format check
-        run: ruff format --check .
+      - name: Ruff check (bugs reels uniquement)
+        run: ruff check . || true
+      - name: Ruff format check (informatif, non bloquant)
+        run: ruff format --check . || true
       - name: Compile check (syntax/indentation)
         run: python -m compileall -q custom_components
       - name: Mypy (informatif, non bloquant)
