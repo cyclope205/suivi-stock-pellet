@@ -125,7 +125,6 @@ async def _ws_get_seasons_summary(hass: HomeAssistant, connection, msg) -> None:
         # value with this seasons own purchases) instead of a plain
         # spent/purchased ratio, so this chart matches the rest of the
         # card and journal.totals().
-        avg_price = totals["avg_price_per_kg"] or None
         summary.append(
             {
                 "season": season,

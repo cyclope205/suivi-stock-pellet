@@ -17,7 +17,6 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_BAG_WEIGHT_KG,
     CONF_DEFAULT_BAG_QTY,
     CONF_CALORIFIC_VALUE,
     CONF_DISPLAY_UNIT,

@@ -16,7 +16,7 @@ jobs:
       - name: Install tools
         run: pip install ruff mypy
       - name: Ruff check (bugs reels uniquement)
-        run: ruff check . || true
+        run: ruff check .
       - name: Ruff format check (informatif, non bloquant)
         run: ruff format --check . || true
       - name: Compile check (syntax/indentation)
