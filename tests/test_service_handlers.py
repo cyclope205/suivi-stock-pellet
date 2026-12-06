@@ -217,6 +217,41 @@ async def test_set_stock_initial_updates_totals():
     assert journal.totals("2025-2026")["stock_initial_bags"] == 12.0
 
 
+@pytest.mark.asyncio
+async def test_set_stock_initial_rejects_value_below_consumption():
+    handlers, journal = await _setup()
+    await handlers[SERVICE_SET_STOCK_INITIAL](
+        _call({"season": "2025-2026", ATTR_STOCK_INITIAL_BAGS: 10.0})
+    )
+    await handlers[SERVICE_LOG_CONSUMPTION](
+        _call({ATTR_QTY_BAGS: 6.0, ATTR_UNIT: "bag", "season": "2025-2026"})
+    )
+    with pytest.raises(ServiceValidationError):
+        await handlers[SERVICE_SET_STOCK_INITIAL](
+            _call({"season": "2025-2026", ATTR_STOCK_INITIAL_BAGS: 2.0})
+        )
+    assert journal.totals("2025-2026")["stock_initial_bags"] == 10.0
+
+
+@pytest.mark.asyncio
+async def test_set_stock_initial_allows_raise_and_exact_fit():
+    handlers, journal = await _setup()
+    await handlers[SERVICE_SET_STOCK_INITIAL](
+        _call({"season": "2025-2026", ATTR_STOCK_INITIAL_BAGS: 10.0})
+    )
+    await handlers[SERVICE_LOG_CONSUMPTION](
+        _call({ATTR_QTY_BAGS: 6.0, ATTR_UNIT: "bag", "season": "2025-2026"})
+    )
+    await handlers[SERVICE_SET_STOCK_INITIAL](
+        _call({"season": "2025-2026", ATTR_STOCK_INITIAL_BAGS: 6.0})
+    )
+    assert journal.totals("2025-2026")["stock_initial_bags"] == 6.0
+    await handlers[SERVICE_SET_STOCK_INITIAL](
+        _call({"season": "2025-2026", ATTR_STOCK_INITIAL_BAGS: 20.0})
+    )
+    assert journal.totals("2025-2026")["stock_initial_bags"] == 20.0
+
+
 # --- "poele" wiring (service -> journal) -------------------------------
 #
 # journal.py has always supported tagging a consumption/maintenance/

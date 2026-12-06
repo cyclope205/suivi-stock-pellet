@@ -990,6 +990,20 @@ class PelletJournal:
             # (NaN < 0 est toujours faux). On le valide ici, dans le journal
             # lui-meme, pas seulement dans le schema du service.
             raise ValueError("Le stock initial doit etre un nombre fini, positif ou nul")
+        # Meme garde-fou que pour edit/delete : on refuse une valeur qui ferait
+        # passer (ou enfoncerait davantage) le stock de la saison sous 0.
+        # Une saison deja incoherente reste corrigeable tant qu'on n'aggrave pas.
+        existing_entries = list(
+            self._data.get("seasons", {}).get(season, {}).get("entries", [])
+        )
+        delta = value - self._effective_stock_initial(season)
+        before_min = self._minimum_chronological_stock(season, existing_entries)
+        after_min = before_min + delta
+        if after_min < -1e-9 and after_min < before_min - 1e-9:
+            raise ValueError(
+                f"Ce stock initial ferait passer le stock de la saison {season} "
+                "sous 0 (plus consomme qu'achete)."
+            )
         season_data = self._get_season(season)
         old_stock = season_data.get("stock_initial", 0.0)
         old_value = season_data.get(
