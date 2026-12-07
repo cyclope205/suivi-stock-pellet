@@ -1,6 +1,4 @@
-"""Un export CSV puis reimport doit conserver les quantites des entrees saisies
-en kg : l'export ecrit la colonne 'Quantite' en SACS (l'import relit des sacs),
-au lieu de la valeur en kg qui etait reimportee comme des sacs (x15)."""
+"""Un export CSV puis reimport conserve l'unite saisie (kg ou sacs)."""
 
 from datetime import date
 
@@ -16,7 +14,7 @@ from custom_components.suivi_stock_pellet.const import (
     ATTR_QTY_KG,
     ATTR_UNIT,
 )
-from custom_components.suivi_stock_pellet.csv_import import parse_csv_history
+from custom_components.suivi_stock_pellet.csv_import import CsvImportError, parse_csv_history
 from test_service_handlers import _call, _setup
 
 SEASON = "2026-2027"
@@ -55,7 +53,11 @@ async def test_kg_entries_survive_export_then_import():
         _call({ATTR_QTY_KG: 30.0, ATTR_UNIT: "kg", "season": SEASON, "date": date(2026, 9, 10)})
     )
     before = journal.totals(SEASON)
-    journal2 = await _roundtrip(await _export(handlers))
+    csv_text = await _export(handlers)
+    assert csv_text.splitlines()[1].split(";")[3] == "150.0"
+    assert csv_text.splitlines()[1].split(";")[-1] == "kg"
+    journal2 = await _roundtrip(csv_text)
+    assert [(e["unit"], e["qty_kg"]) for e in journal2.entries(SEASON)] == [("kg", 150.0), ("kg", 30.0)]
     after = journal2.totals(SEASON)
     assert after["purchased_kg"] == pytest.approx(before["purchased_kg"])
     assert after["consumed_kg"] == pytest.approx(before["consumed_kg"])
@@ -79,3 +81,14 @@ async def test_bag_entries_export_unchanged():
     csv_text = await _export(handlers)
     lines = csv_text.strip().splitlines()
     assert lines[1].startswith("2026-2027;2026-09-01;Achat;10.0;6.5;65.0")
+
+
+def test_file_without_unit_column_is_read_as_bags():
+    parsed = parse_csv_history("Date;Type;Quantite\n2026-09-10;Consommation;2\n")
+    assert parsed["entries"][0]["qty_bags"] == 2
+    assert parsed["consumption_kg"] == 0
+
+
+def test_unknown_unit_is_refused():
+    with pytest.raises(CsvImportError):
+        parse_csv_history("Date;Type;Quantite;Unite\n2026-09-10;Consommation;2;tonne\n")

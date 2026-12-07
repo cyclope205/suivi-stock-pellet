@@ -854,8 +854,8 @@ if (cfg.show_csv_import) {
             }).then(function (preview) {
             var summaryParts = [
                             "Saison : " + preview.season,
-                            "Consommation : " + preview.consumption_bags + " sac(s)",
-                            "Achats : " + preview.purchase_bags + " sac(s)"
+                            "Consommation : " + preview.consumption_bags + " sac(s)" + (preview.consumption_kg ? " + " + preview.consumption_kg + " kg" : ""),
+                            "Achats : " + preview.purchase_bags + " sac(s)" + (preview.purchase_kg ? " + " + preview.purchase_kg + " kg" : "")
                           ];
                           if (preview.maintenance_count) summaryParts.push("Maintenance : " + preview.maintenance_count + " entrée(s)");
                           if (preview.entretien_count) summaryParts.push("Entretien : " + preview.entretien_count + " entrée(s)");

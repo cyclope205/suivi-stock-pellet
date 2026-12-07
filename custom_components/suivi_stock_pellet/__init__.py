@@ -517,7 +517,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         seasons = [season_filter] if season_filter else journal.seasons()
 
-        rows: list[tuple[str, str, str, float | None, float | None, float | None, str, str]] = []
+        rows: list[tuple[str, str, str, float | None, float | None, float | None, str, str, str]] = []
         for season in seasons:
             for item in journal.entries(season):
                 entry_date = date_cls.fromisoformat(item["date"])
@@ -527,21 +527,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     continue
                 if types_filter and item["type"] not in types_filter:
                     continue
-                if item.get("unit", "bag") == "bag":
-                    qty = item.get("qty_bags")
-                else:
-                    # La colonne "Quantite" est relue en SACS par l'import
-                    # CSV : une entree saisie en kg est donc exportee
-                    # convertie en sacs (sinon un reimport multiplie les
-                    # quantites par le poids du sac).
-                    qty_kg_value = item.get("qty_kg")
-                    qty = (
-                        None
-                        if qty_kg_value is None
-                        else round(
-                            qty_kg_value / (item.get("bag_weight_kg") or _bag_weight()), 6
-                        )
-                    )
+                # La quantite est exportee dans l'unite saisie, precisee par la
+                # colonne "Unite" relue par l'import CSV.
+                unit = item.get("unit", "bag")
+                qty = item.get("qty_kg") if unit == "kg" else item.get("qty_bags")
+                unit_label = "" if qty is None else ("kg" if unit == "kg" else "sac")
                 price = item.get("price_eur")
                 price_per_bag = None
                 if (
@@ -561,6 +551,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                         price,
                         item.get("note") or "",
                         item.get("poele") or "",
+                        unit_label,
                     )
                 )
 
@@ -569,9 +560,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         buffer = io.StringIO()
         writer = csv.writer(buffer, delimiter=";")
         writer.writerow(
-            ["Saison", "Date", "Type", "Quantite", "Prix par sac", "Prix total", "Note", "Poele"]
+            ["Saison", "Date", "Type", "Quantite", "Prix par sac", "Prix total", "Note", "Poele", "Unite"]
         )
-        for season, entry_date, label, qty, price_per_bag, price, note, poele in rows:
+        for season, entry_date, label, qty, price_per_bag, price, note, poele, unit_label in rows:
             writer.writerow(
                 [
                     season,
@@ -582,6 +573,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     "" if price is None else price,
                     note,
                     poele,
+                    unit_label,
                 ]
             )
 

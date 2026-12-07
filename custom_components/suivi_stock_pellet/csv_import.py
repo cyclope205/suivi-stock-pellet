@@ -128,6 +128,9 @@ def _parse_event_log(rows, header_idx, keys, season_start_month):
     # restriction async_add_entry enforces when an entry is logged by
     # hand (see journal.py).
     poele_col = keys.get("poele")
+    # Colonne "Unite" optionnelle : absente ou vide, la quantite est en sacs
+    # (comportement historique).
+    unit_col = keys.get("unite")
     entries = []
     for row in rows[header_idx + 1:]:
         if len(row) <= max(date_col, type_col, qty_col): continue
@@ -184,6 +187,12 @@ def _parse_event_log(rows, header_idx, keys, season_start_month):
             if price is None: raise CsvImportError(f"Prix d'achat manquant pour {raw_date}.")
             if price < 0: raise CsvImportError(f"Prix d'achat invalide pour {raw_date}.")
         entry = {"type": kind,"qty_bags": qty,"date": entry_date,"price_eur": price,"note": None,"bag_weight_kg": None,"calorific_value": None,"season": season}
+        raw_unit = _norm(row[unit_col]) if unit_col is not None and unit_col < len(row) else ""
+        if raw_unit == "kg":
+            del entry["qty_bags"]
+            entry.update(unit="kg", qty_kg=qty)
+        elif raw_unit not in ("", "sac", "sacs"):
+            raise CsvImportError(f"Unité inconnue pour {raw_date} : kg ou sac attendu.")
         if kind == "consumption" and poele_col is not None and poele_col < len(row):
             # Never for "purchase": the stock stays a single shared
             # quantity, never split by poele (same rule as async_add_entry).
@@ -329,7 +338,7 @@ def parse_csv_history(text: str, *, default_season: str | None = None, season_st
                 "L'import ne peut traiter qu'une seule saison à la fois : "
                 "importez chaque saison séparément, un fichier CSV par saison."
             )
-        return {"season": entries[0]["season"],"seasons": seasons,"entries": entries,"consumption_count": sum(e["type"] == "consumption" for e in entries),"purchase_count": sum(e["type"] == "purchase" for e in entries),"maintenance_count": sum(e["type"] == "maintenance" for e in entries),"entretien_count": sum(e["type"] == "entretien" for e in entries),"nettoyage_count": sum(e["type"] == "nettoyage" for e in entries),"consumption_bags": sum(e["qty_bags"] for e in entries if e["type"] == "consumption"),"purchase_bags": sum(e["qty_bags"] for e in entries if e["type"] == "purchase")}
+        return {"season": entries[0]["season"],"seasons": seasons,"entries": entries,"consumption_count": sum(e["type"] == "consumption" for e in entries),"purchase_count": sum(e["type"] == "purchase" for e in entries),"maintenance_count": sum(e["type"] == "maintenance" for e in entries),"entretien_count": sum(e["type"] == "entretien" for e in entries),"nettoyage_count": sum(e["type"] == "nettoyage" for e in entries),"consumption_bags": sum(e.get("qty_bags", 0) for e in entries if e["type"] == "consumption"),"consumption_kg": sum(e.get("qty_kg", 0) for e in entries if e["type"] == "consumption"),"purchase_bags": sum(e.get("qty_bags", 0) for e in entries if e["type"] == "purchase"),"purchase_kg": sum(e.get("qty_kg", 0) for e in entries if e["type"] == "purchase")}
     header_idx,months=_find_header(rows)
     season=_season(default_season) if default_season else _find_season(rows,header_idx)
     start_year=int(season[:4])
@@ -433,4 +442,4 @@ def parse_csv_history(text: str, *, default_season: str | None = None, season_st
             )
     if not entries: raise CsvImportError("Aucune consommation ou aucun achat exploitable.")
     entries.sort(key=lambda e:(e["date"],0 if e["type"]=="purchase" else 1))
-    return {"season":season,"entries":entries,"consumption_count":sum(e["type"]=="consumption" for e in entries),"purchase_count":sum(e["type"]=="purchase" for e in entries),"maintenance_count":sum(e["type"]=="maintenance" for e in entries),"entretien_count":sum(e["type"]=="entretien" for e in entries),"nettoyage_count":sum(e["type"]=="nettoyage" for e in entries),"consumption_bags":sum(e["qty_bags"] for e in entries if e["type"]=="consumption"),"purchase_bags":sum(e["qty_bags"] for e in entries if e["type"]=="purchase")}
+    return {"season":season,"entries":entries,"consumption_count":sum(e["type"]=="consumption" for e in entries),"purchase_count":sum(e["type"]=="purchase" for e in entries),"maintenance_count":sum(e["type"]=="maintenance" for e in entries),"entretien_count":sum(e["type"]=="entretien" for e in entries),"nettoyage_count":sum(e["type"]=="nettoyage" for e in entries),"consumption_bags": sum(e.get("qty_bags", 0) for e in entries if e["type"] == "consumption"),"consumption_kg": sum(e.get("qty_kg", 0) for e in entries if e["type"] == "consumption"),"purchase_bags": sum(e.get("qty_bags", 0) for e in entries if e["type"] == "purchase"),"purchase_kg": sum(e.get("qty_kg", 0) for e in entries if e["type"] == "purchase")}
