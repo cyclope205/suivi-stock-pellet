@@ -374,6 +374,7 @@ Les tuiles Stock / Acheté / Dépensé restent identiques des deux côtés ; Con
 - `sensor.*_achete_kg` — acheté cette saison (kg)
 - `sensor.*_depense` — dépensé cette saison (€)
 - `sensor.*_jours_utilisation` — nombre de jours de consommation enregistrées
+- `sensor.*_prix_kwh` — prix du kWh de granulés (€/kWh), même base que la tuile « Coût consommé » ; à choisir comme « entité avec le prix actuel » à côté de `sensor.*_consomme_kwh` dans le tableau de bord Énergie (section Gaz)
 
 ## Service `set_stock_initial`
 
