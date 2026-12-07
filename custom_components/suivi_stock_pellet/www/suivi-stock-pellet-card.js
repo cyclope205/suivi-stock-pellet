@@ -209,7 +209,8 @@
     consomme_kwh: "consomme_kwh",
     achete_kg: "achete_kg",
     depense: "depense",
-    jours: "jours_utilisation"
+    jours: "jours_utilisation",
+    prix_kwh: "prix_kwh"
   };
 
   var COLORS = {
@@ -249,6 +250,7 @@
     show_price_chart: true,
     show_history: true,
     show_calendar: true,
+    show_energy_price: true,
     show_maintenance_chart: true,
     show_entretien_chart: true,
     show_achat_chart: true,
@@ -267,6 +269,7 @@
     { key: "show_price_chart", label: "Graphique prix moyen par unité par saison" },
     { key: "show_history", label: "Historique complet des saisies" },
     { key: "show_calendar", label: "Calendrier des ajouts avec navigation mensuelle" },
+    { key: "show_energy_price", label: "Prix du kWh sous le calendrier (suivi du tableau de bord Énergie)" },
     { key: "show_maintenance_chart", label: "Graphique coût maintenance par saison" },
     { key: "show_entretien_chart", label: "Graphique coût entretien par saison" },
     { key: "show_achat_chart", label: "Graphique coût achat par saison" },
@@ -280,7 +283,7 @@
     { key: "group_season_tiles", title: "Indicateurs & tuiles de saison", fields: ["show_stats", "show_cost_stats", "show_comparison"] },
     { key: "group_cost_chart", title: "Graphique de coût par saison", fields: ["show_price_chart", "show_maintenance_chart", "show_entretien_chart", "show_achat_chart", "show_cost_total_chart"] },
     { key: "group_consumption_chart", title: "Graphique de consommation", fields: ["show_monthly_chart"] },
-    { key: "group_history_calendar", title: "Historique & calendrier", fields: ["show_history", "show_calendar"] },
+    { key: "group_history_calendar", title: "Historique & calendrier", fields: ["show_history", "show_calendar", "show_energy_price"] },
     { key: "group_actions", title: "Saisie & actions", fields: ["show_actions", "show_secondary_actions", "show_csv_import", "show_csv_export"] }
   ];
 
@@ -1192,6 +1195,40 @@ if (cfg.show_csv_import) {
         });
       }
 
+      if (cfg.show_energy_price) {
+        // Prix du kWh (capteur sensor.*_prix_kwh) : valeur utilisee comme
+        // "entite avec le prix actuel" dans le tableau de bord Energie.
+        var priceSection = document.createElement("div");
+        priceSection.className = "chart-section";
+        var priceTitle = document.createElement("div");
+        priceTitle.className = "chart-title";
+        priceTitle.appendChild(icon("mdi:cash-multiple"));
+        priceTitle.appendChild(document.createTextNode("Prix du kWh"));
+        priceSection.appendChild(priceTitle);
+
+        var priceStat = document.createElement("div");
+        priceStat.className = "stat";
+        priceStat.appendChild(badge("mdi:cash-multiple", COLORS.purple));
+        var priceText = document.createElement("div");
+        priceText.className = "stat-text";
+        var priceLabel = document.createElement("div");
+        priceLabel.className = "stat-label";
+        priceLabel.textContent = "Prix actuel du kWh de granulés";
+        var priceValue = document.createElement("div");
+        priceValue.className = "stat-value";
+        var priceEntity = document.createElement("div");
+        priceEntity.className = "stat-label";
+        priceText.appendChild(priceLabel);
+        priceText.appendChild(priceValue);
+        priceText.appendChild(priceEntity);
+        priceStat.appendChild(priceText);
+        priceSection.appendChild(priceStat);
+
+        bottomWrap.appendChild(priceSection);
+        els.energyPriceValue = priceValue;
+        els.energyPriceEntity = priceEntity;
+      }
+
       this._els = els;
     }
 
@@ -1779,6 +1816,13 @@ if (header === null || !lines.length) {
       if (!stockId) {
         els.stock.textContent = "Intégration non configurée";
         return;
+      }
+
+      if (els.energyPriceValue) {
+        var prixId = findEntity(hass, KEYS.prix_kwh);
+        var prixNum = prixId ? parseFloat(hass.states[prixId].state) : NaN;
+        els.energyPriceValue.textContent = isNaN(prixNum) ? "--" : fmt(prixNum, 4) + " €/kWh";
+        els.energyPriceEntity.textContent = prixId || "Capteur « Prix du kWh » introuvable";
       }
 
       var stockAttrs = hass.states[stockId].attributes || {};

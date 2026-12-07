@@ -147,6 +147,7 @@ Options de configuration de la carte (toutes optionnelles, tout est affiché par
 | `show_cost_total_chart` | Onglet "Total" du graphique de coût par saison (achat + maintenance + entretien) |
 | `show_history` | Liste des dernières saisies |
 | `show_calendar` | Calendrier des ajouts, navigable mois par mois |
+| `show_energy_price` | Section « Prix du kWh » sous le calendrier : valeur du capteur `sensor.*_prix_kwh` (€/kWh) et son identifiant, à utiliser comme « entité avec le prix actuel » dans le tableau de bord Énergie |
 | `show_comparison` | Comparaison avec la saison précédente à date égale |
 
 Les tuiles de coût existent en deux versions, à ne pas confondre : "Coût / jour CONSO" et "Coût / mois CONSO" reflètent uniquement la valeur des granulés réellement consommés (prix moyen × quantité consommée), tandis que "Coût total saison" et "Coût/mois total saison" couvrent toute la dépense de la saison (achats + maintenance + entretien), y compris du stock pas encore brûlé. Le second peut donc paraître élevé par rapport au premier, notamment en début de saison ou après un gros achat ou un entretien ponctuel.
