@@ -46,6 +46,7 @@ async def async_setup_entry(
             PelletPurchasedSensor(entry, journal),
             PelletSpentSensor(entry, journal),
             PelletDaysUsedSensor(entry, journal),
+            PelletEnergyPriceSensor(entry, journal),
         ]
     )
 
@@ -307,6 +308,64 @@ class PelletDaysUsedSensor(_BasePelletSensor):
         return self._journal.totals(
             self._season, as_of_date=dt_util.now().date().isoformat(), season_start_month=self._season_start_month
         )["days_logged"]
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        attrs = self._base_attrs()
+        attrs.update({"saison": self._season})
+        return attrs
+
+
+def energy_price_eur_per_kwh(totals: dict, default_calorific_value: float) -> float | None:
+    """Prix du kWh de granules, en EUR/kWh, ou None s'il est indeterminable.
+
+    Meme base que la tuile "Cout consomme" de la carte : prix moyen
+    pondere du kg (avg_price_per_kg, deja calcule par totals()). Le pouvoir
+    calorifique est celui effectivement utilise pour l'energie consommee
+    (consumed_kwh / consumed_kg), de sorte que consomme_kwh x ce prix
+    redonne consomme_kg x avg_price_per_kg, a l'arrondi pres : totals()
+    arrondit deja ses valeurs (2 et 6 decimales) et le prix est arrondi a
+    4 decimales, soit un ecart d'au plus 0,00005 EUR par kWh consomme
+    (environ 0,1 EUR pour 2 000 kWh). Sans consommation, on retombe sur le
+    pouvoir calorifique de la config.
+    """
+    price_per_kg = totals.get("avg_price_per_kg") or 0
+    if price_per_kg <= 0:
+        return None
+    consumed_kg = totals.get("consumed_kg") or 0
+    consumed_kwh = totals.get("consumed_kwh") or 0
+    if consumed_kg > 0 and consumed_kwh > 0:
+        calorific = consumed_kwh / consumed_kg
+    else:
+        calorific = default_calorific_value
+    if not calorific or calorific <= 0:
+        return None
+    return round(price_per_kg / calorific, 4)
+
+
+class PelletEnergyPriceSensor(_BasePelletSensor):
+    """Prix du kWh de granules (EUR/kWh), pour le suivi des couts du
+    tableau de bord Energie (entite de prix actuel, a associer au capteur
+    "Energie consommee")."""
+
+    _attr_icon = "mdi:cash-multiple"
+    _attr_native_unit_of_measurement = "EUR/kWh"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 4
+
+    def __init__(self, entry: ConfigEntry, journal: PelletJournal) -> None:
+        super().__init__(entry, journal, "prix_kwh", "Prix du kWh")
+
+    @property
+    def native_value(self) -> float | None:
+        totals = self._journal.totals(
+            self._season,
+            as_of_date=dt_util.now().date().isoformat(),
+            default_bag_weight_kg=self._bag_weight,
+            default_calorific_value=self._calorific_value,
+            season_start_month=self._season_start_month,
+        )
+        return energy_price_eur_per_kwh(totals, self._calorific_value)
 
     @property
     def extra_state_attributes(self) -> dict:
