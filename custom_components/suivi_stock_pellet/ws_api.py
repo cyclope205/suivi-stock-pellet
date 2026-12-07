@@ -262,6 +262,8 @@ async def _ws_csv_import_preview(hass: HomeAssistant, connection, msg) -> None:
         "nettoyage_count": parsed.get("nettoyage_count", 0),
         "consumption_bags": parsed["consumption_bags"],
         "purchase_bags": parsed["purchase_bags"],
+        "consumption_kg": parsed.get("consumption_kg", 0),
+        "purchase_kg": parsed.get("purchase_kg", 0),
         "maintenance_eur": parsed.get("maintenance_eur", 0),
         "entretien_eur": parsed.get("entretien_eur", 0),
         "entries_preview": parsed["entries"][:20],
@@ -302,6 +304,7 @@ async def _ws_csv_import_commit(hass: HomeAssistant, connection, msg) -> None:
                 current.get("type") == item["type"]
                 and current.get("date") == item["date"]
                 and float(current.get("qty_bags", 0) or 0) == float(item.get("qty_bags", 0) or 0)
+                and float(current.get("qty_kg", 0) or 0) == float(item.get("qty_kg", 0) or 0)
                 and current.get("price_eur") == item.get("price_eur")
                 # Comparer aussi le poele : sans ca, deux consommations
                 # identiques en date/quantite/prix mais affectees a deux
@@ -383,8 +386,10 @@ async def _ws_csv_import_commit(hass: HomeAssistant, connection, msg) -> None:
         "season": parsed["season"],
         "imported": len(entries),
         "skipped_duplicates": len(duplicates),
-        "consumption_bags": sum(e["qty_bags"] for e in entries if e["type"] == "consumption"),
-        "purchase_bags": sum(e["qty_bags"] for e in entries if e["type"] == "purchase"),
+        "consumption_bags": sum(e.get("qty_bags", 0) for e in entries if e["type"] == "consumption"),
+        "consumption_kg": sum(e.get("qty_kg", 0) for e in entries if e["type"] == "consumption"),
+        "purchase_bags": sum(e.get("qty_bags", 0) for e in entries if e["type"] == "purchase"),
+        "purchase_kg": sum(e.get("qty_kg", 0) for e in entries if e["type"] == "purchase"),
         "maintenance_count": sum(1 for e in entries if e["type"] == "maintenance"),
         "entretien_count": sum(1 for e in entries if e["type"] == "entretien"),
         "nettoyage_count": sum(1 for e in entries if e["type"] == "nettoyage"),
