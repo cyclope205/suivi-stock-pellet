@@ -322,9 +322,12 @@ def energy_price_eur_per_kwh(totals: dict, default_calorific_value: float) -> fl
     Meme base que la tuile "Cout consomme" de la carte : prix moyen
     pondere du kg (avg_price_per_kg, deja calcule par totals()). Le pouvoir
     calorifique est celui effectivement utilise pour l'energie consommee
-    (consumed_kwh / consumed_kg), de sorte que consomme_kwh x ce prix donne
-    exactement consomme_kg x avg_price_per_kg. Sans consommation, on
-    retombe sur le pouvoir calorifique de la config.
+    (consumed_kwh / consumed_kg), de sorte que consomme_kwh x ce prix
+    redonne consomme_kg x avg_price_per_kg, a l'arrondi pres : totals()
+    arrondit deja ses valeurs (2 et 6 decimales) et le prix est arrondi a
+    4 decimales, soit un ecart d'au plus 0,00005 EUR par kWh consomme
+    (environ 0,1 EUR pour 2 000 kWh). Sans consommation, on retombe sur le
+    pouvoir calorifique de la config.
     """
     price_per_kg = totals.get("avg_price_per_kg") or 0
     if price_per_kg <= 0:

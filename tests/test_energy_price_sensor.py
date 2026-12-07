@@ -63,6 +63,22 @@ def test_price_matches_card_cost_and_energy_sensor():
     assert round(totals["consumed_kwh"] * price, 1) == round(card_cost, 1)
 
 
+def test_gap_with_card_cost_stays_within_rounding_bound():
+    journal = _journal()
+    run(journal.async_add_entry("2025-2026", "purchase", 63, "2025-09-05", price_eur=441.0))
+    run(journal.async_add_entry("2025-2026", "purchase", 64, "2025-10-05", price_eur=480.0))
+    for day, bags in (("2025-10-10", 20), ("2025-11-10", 25), ("2025-11-25", 7), ("2025-12-01", 30)):
+        run(journal.async_add_entry("2025-2026", "consumption", bags, day))
+    totals = journal.totals("2025-2026", as_of_date="2025-12-01")
+    price = _value(_sensor(journal))
+    card_cost = totals["consumed_kg"] * totals["avg_price_per_kg"]
+    gap = abs(totals["consumed_kwh"] * price - card_cost)
+    # Prix arrondi a 4 decimales : au plus 0,00005 EUR par kWh, plus une
+    # marge de 0,01 EUR pour les arrondis de totals() (2 et 6 decimales).
+    assert gap <= 0.00005 * totals["consumed_kwh"] + 0.01
+    assert gap / card_cost < 0.001
+
+
 def test_uses_calorific_value_of_consumption_entries():
     journal = _journal()
     run(journal.async_add_entry("2025-2026", "purchase", 10, "2025-09-05", price_eur=65.0))
