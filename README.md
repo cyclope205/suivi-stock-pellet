@@ -63,6 +63,7 @@ Intégration Home Assistant pour suivre le stock, la consommation et les achats 
 - Suivi du stock en temps réel (kg et sacs), calculé à partir d'un journal d'achats/consommations — jamais de compteur qui dérive.
 - Unité d'affichage au choix (**Sacs** ou **Kilogrammes**), propre à chaque intégration ; le poids de référence de 15 kg par sac reste fixe en interne.
 - Capteur d'énergie consommée en kWh (`device_class: energy`), compatible avec le tableau de bord Énergie de Home Assistant.
+- Capteur « Prix du kWh » (€/kWh), calculé avec le même prix moyen et le même pouvoir calorifique que la tuile « Coût consommé », à brancher dans le tableau de bord Énergie pour obtenir le coût du chauffage aux granulés.
 - Suivi des dépenses (€) et du nombre de jours d'utilisation par saison de chauffe, avec tuiles de coût dérivées.
 - Saisons de chauffe calculées automatiquement, historique conservé indéfiniment, consultable via le sélecteur de saison.
 - Import d'anciennes saisons par CSV, et export CSV par saison/catégorie.
@@ -374,7 +375,7 @@ Les tuiles Stock / Acheté / Dépensé restent identiques des deux côtés ; Con
 - `sensor.*_achete_kg` — acheté cette saison (kg)
 - `sensor.*_depense` — dépensé cette saison (€)
 - `sensor.*_jours_utilisation` — nombre de jours de consommation enregistrées
-- `sensor.*_prix_kwh` — prix du kWh de granulés (€/kWh), même base que la tuile « Coût consommé » ; à choisir comme « entité avec le prix actuel » à côté de `sensor.*_consomme_kwh` dans le tableau de bord Énergie (section Gaz)
+- Capteur « Prix du kWh » — prix du kWh de granulés (€/kWh), même base que la tuile « Coût consommé » ; à choisir comme « entité avec le prix actuel » à côté du capteur d'énergie consommée dans le tableau de bord Énergie (section Gaz). Son identifiant dépend du nom de l'appareil (exemple : `sensor.maison_granules_prix_du_kwh`). Home Assistant applique le prix au moment de chaque consommation : le coût n'est pas recalculé sur l'historique passé.
 
 ## Service `set_stock_initial`
 
