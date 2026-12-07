@@ -287,6 +287,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 f"Stock insuffisant pour la saison {season} : "
                 f"{current['stock_kg']:.2f} kg disponible(s), {requested_kg:.2f} kg demande(s)"
             )
+        # Une consommation antidatee peut etre couverte a sa date mais faire
+        # passer le stock sous 0 plus tard (consommations deja saisies apres) :
+        # meme garde chronologique que l'edition, la suppression et l'import.
+        before_min, after_min = journal.minimum_stock_around_consumption(
+            season, entry_date.isoformat(), requested_kg
+        )
+        if after_min < -1e-9 and after_min < before_min - 1e-9:
+            raise ServiceValidationError(
+                f"Stock insuffisant pour la saison {season} : cette consommation "
+                f"du {entry_date.isoformat()} ferait passer le stock sous 0 a une "
+                f"date ulterieure ({-after_min:.2f} sac(s) manquant(s))"
+            )
         await journal.async_add_entry(
             season,
             ENTRY_TYPE_CONSUMPTION,
@@ -515,11 +527,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     continue
                 if types_filter and item["type"] not in types_filter:
                     continue
-                qty = (
-                    item.get("qty_bags")
-                    if item.get("unit", "bag") == "bag"
-                    else item.get("qty_kg")
-                )
+                if item.get("unit", "bag") == "bag":
+                    qty = item.get("qty_bags")
+                else:
+                    # La colonne "Quantite" est relue en SACS par l'import
+                    # CSV : une entree saisie en kg est donc exportee
+                    # convertie en sacs (sinon un reimport multiplie les
+                    # quantites par le poids du sac).
+                    qty_kg_value = item.get("qty_kg")
+                    qty = (
+                        None
+                        if qty_kg_value is None
+                        else round(
+                            qty_kg_value / (item.get("bag_weight_kg") or _bag_weight()), 6
+                        )
+                    )
                 price = item.get("price_eur")
                 price_per_bag = None
                 if (

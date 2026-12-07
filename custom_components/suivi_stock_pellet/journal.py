@@ -788,6 +788,28 @@ class PelletJournal:
             minimum = min(minimum, stock)
         return minimum
 
+    def minimum_stock_around_consumption(
+        self, season: str, entry_date: str, qty_kg: float
+    ) -> tuple[float, float]:
+        """Return the lowest chronological stock (in bags) before and after
+        adding a consumption of ``qty_kg`` dated ``entry_date``.
+
+        Lets a caller detect a back-dated consumption that would drive the
+        stock below zero at a LATER date (consumptions already logged after
+        it), which a stock check evaluated only at ``entry_date`` misses.
+        Read-only: nothing is added to the journal.
+        """
+        entries = list(self._data.get("seasons", {}).get(season, {}).get("entries", []))
+        before = self._minimum_chronological_stock(season, entries)
+        candidate = {
+            "type": ENTRY_TYPE_CONSUMPTION,
+            "date": entry_date,
+            "unit": "kg",
+            "qty_kg": float(qty_kg),
+        }
+        after = self._minimum_chronological_stock(season, [*entries, candidate])
+        return before, after
+
     def _reference_stock_unit_value(self, season: str) -> float:
         """Return the best available €/bag cost for a manual stock count."""
         data = self._data.get("seasons", {}).get(season, {})
