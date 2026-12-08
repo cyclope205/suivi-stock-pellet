@@ -335,7 +335,7 @@ Si tu chauffes avec plusieurs poêles à granulés alimentés par le même stock
 2. Un sélecteur **Poêle** apparaît alors dans les formulaires de consommation, maintenance, entretien et nettoyage (facultatif — une saisie sans poêle précisé reste comptée dans le stock global, mais n'apparaît dans aucun filtrage par poêle).
 3. Ajoute la carte une seconde fois sur le tableau de bord, et choisis un poêle différent dans l'éditeur de carte pour chaque instance. Dès qu'une carte est dédiée à un poêle, ses formulaires n'affichent plus le sélecteur : chaque saisie faite depuis cette carte est automatiquement rattachée à ce poêle, sans action supplémentaire. Les tuiles **Stock**, **Acheté** et **Dépensé** restent identiques sur les deux cartes (le stock de granulés est toujours unique et partagé) ; seules les tuiles **Consommé**, **Énergie**, **Maintenance**, **Entretien**, **Coût/jour**, **Coût/mois**, **Coût consommé** et **Coût total saison**, ainsi que l'historique, le calendrier et le graphique, sont filtrées sur le poêle choisi.
 4. Une saisie déjà enregistrée sans poêle peut être assignée a posteriori via le crayon (modification) dans l'historique.
-5. L'export CSV ajoute une colonne **Poêle** en dernière position (vide pour les saisies non assignées).
+5. L'export CSV ajoute une colonne **Poêle**, placée avant la colonne `Unite` (vide pour les saisies non assignées).
 
 Tant qu'aucun second poêle n'est configuré, rien ne change dans l'interface.
 
