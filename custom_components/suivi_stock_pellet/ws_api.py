@@ -21,6 +21,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from .const import (
     CONF_BAG_WEIGHT_KG, CONF_CALORIFIC_VALUE, CONF_POELES, CONF_SEASON_START_MONTH,
     DEFAULT_BAG_WEIGHT_KG, DEFAULT_CALORIFIC_VALUE, DEFAULT_SEASON_START_MONTH, DOMAIN,
+    OBLIGATIONS_DATA_KEY,
 )
 from .csv_import import CsvImportError, parse_csv_history
 from .journal import previous_season_key, season_for_date, season_start_date
@@ -465,6 +466,44 @@ async def _ws_get_poele_totals(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], result)
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "suivi_stock_pellet/obligations",
+        vol.Optional("entry_id"): str,
+    }
+)
+@websocket_api.async_response
+async def _ws_get_obligations(hass: HomeAssistant, connection, msg) -> None:
+    """Return the annual-obligation rows (one pair per poele) for the card.
+
+    Lecture seule, commande separee : la reponse des commandes existantes
+    ne change pas. Les dates viennent du stockage des obligations, jamais
+    du journal.
+    """
+    stored = list(hass.data.get(OBLIGATIONS_DATA_KEY, {}).items())
+    if not stored:
+        connection.send_error(msg["id"], "not_found", "Integration not set up")
+        return
+    requested_entry_id = msg.get("entry_id")
+    if requested_entry_id:
+        match = [(eid, m) for eid, m in stored if eid == requested_entry_id]
+        if not match:
+            connection.send_error(msg["id"], "not_found", "Integration entry not found")
+            return
+        entry_id, manager = match[0]
+    else:
+        entry_id, manager = stored[0]
+    config_entry = hass.config_entries.async_get_entry(entry_id)
+    poeles = config_entry.options.get(CONF_POELES, []) if config_entry else []
+    connection.send_result(
+        msg["id"],
+        {
+            "poeles": poeles,
+            "rows": manager.rows(dt_util.now().date(), poeles),
+        },
+    )
+
+
 def async_register_ws_api(hass: HomeAssistant) -> None:
     """Register the websocket commands, once per HA run."""
     flag = f"{DOMAIN}_ws_registered"
@@ -477,3 +516,4 @@ def async_register_ws_api(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _ws_csv_import_preview)
     websocket_api.async_register_command(hass, _ws_csv_import_commit)
     websocket_api.async_register_command(hass, _ws_get_poele_totals)
+    websocket_api.async_register_command(hass, _ws_get_obligations)

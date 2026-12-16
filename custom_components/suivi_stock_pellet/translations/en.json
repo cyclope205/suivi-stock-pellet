@@ -41,12 +41,15 @@
           "price_per_kg": "Average price per kg (€)",
           "calorific_value_kwh_per_kg": "Calorific value (kWh/kg)",
           "season_start_month": "Season start month",
-"default_bag_qty": "Default bag quantity (quick-add button)"
+"default_bag_qty": "Default bag quantity (quick-add button)",
+          "obligation_notify_days": "Notify X days before the due date (Annual obligation)",
+          "obligation_notify_service": "Devices to notify (optional, several allowed)"
         }
       }
     },
     "error": {
-      "season_start_month_locked": "The season start month can no longer be changed because the journal already contains data."
+      "season_start_month_locked": "The season start month can no longer be changed because the journal already contains data.",
+      "invalid_notify_service": "Invalid target: use the format notify.name."
     }
   },
   "selector": {

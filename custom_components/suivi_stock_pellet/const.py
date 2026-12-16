@@ -40,6 +40,23 @@ SERVICE_LOG_MAINTENANCE = "log_maintenance"
 SERVICE_LOG_ENTRETIEN = "log_entretien"
 SERVICE_LOG_NETTOYAGE = "log_nettoyage"
 SERVICE_EXPORT_CSV = "export_csv"
+SERVICE_SET_OBLIGATION = "set_obligation"
+
+# "Obligation annuelle" : date de derniere intervention (entretien du poele,
+# ramonage) saisie a la main, stockee a part du journal (aucun cout, aucune
+# saisie d'historique). Echeance = date + 12 mois, notification X jours avant.
+CONF_OBLIGATION_NOTIFY_DAYS = "obligation_notify_days"
+CONF_OBLIGATION_NOTIFY_SERVICE = "obligation_notify_service"
+DEFAULT_OBLIGATION_NOTIFY_DAYS = 30
+OBLIGATION_KIND_ENTRETIEN = "entretien"
+OBLIGATION_KIND_RAMONAGE = "ramonage"
+OBLIGATION_KINDS = (OBLIGATION_KIND_ENTRETIEN, OBLIGATION_KIND_RAMONAGE)
+# Heure locale du controle quotidien des notifications.
+OBLIGATION_CHECK_HOUR = 8
+# Cle hass.data des gestionnaires d'obligations, par entree. Distincte de
+# hass.data[DOMAIN] : ce dernier ne contient que des PelletJournal et le code
+# existant (ws_api, options flow) itere dessus tel quel.
+OBLIGATIONS_DATA_KEY = f"{DOMAIN}_obligations"
 
 ATTR_QTY_BAGS = "qty_bags"
 ATTR_QTY_KG = "qty_kg"

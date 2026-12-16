@@ -24,7 +24,8 @@ from homeassistant.core import (
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.event import async_call_later, async_track_time_change
+from homeassistant.helpers.start import async_at_started
 
 from .const import (
     ATTR_DATE,
@@ -40,8 +41,15 @@ from .const import (
     CONF_PRICE_PER_KG,
     CONF_BAG_WEIGHT_KG,
     CONF_CALORIFIC_VALUE,
+    CONF_OBLIGATION_NOTIFY_DAYS,
+    CONF_OBLIGATION_NOTIFY_SERVICE,
+    CONF_POELES,
     CONF_SEASON_START_MONTH,
     DEFAULT_BAG_PRICE,
+    DEFAULT_OBLIGATION_NOTIFY_DAYS,
+    OBLIGATION_CHECK_HOUR,
+    OBLIGATION_KINDS,
+    OBLIGATIONS_DATA_KEY,
     DEFAULT_PRICE_PER_KG,
     DEFAULT_BAG_WEIGHT_KG,
     DEFAULT_CALORIFIC_VALUE,
@@ -64,15 +72,18 @@ from .const import (
     SERVICE_LOG_MAINTENANCE,
     SERVICE_LOG_NETTOYAGE,
     SERVICE_LOG_PURCHASE,
+    SERVICE_SET_OBLIGATION,
     SERVICE_SET_STOCK_INITIAL,
     SERVICE_UNDO_LAST_ENTRY,
 )
 from .journal import PelletJournal, season_for_date
+from .obligations import ObligationManager
 from .ws_api import async_register_ws_api
 
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = ["sensor"]
+
 
 CARD_URL_PATH = "/suivi_stock_pellet/suivi-stock-pellet-card.js"
 _MANIFEST_PATH = Path(__file__).parent / "manifest.json"
@@ -227,6 +238,21 @@ LOG_NETTOYAGE_SCHEMA = vol.Schema(
     }
 )
 
+SET_OBLIGATION_SCHEMA = vol.Schema(
+    {
+        vol.Required("kind"): vol.In(list(OBLIGATION_KINDS)),
+        # Soit une date (derniere intervention), soit clear: true pour
+        # effacer ; verifie dans le handler.
+        vol.Optional(ATTR_DATE): cv.date,
+        vol.Optional("clear", default=False): cv.boolean,
+        vol.Optional("poele"): cv.string,
+        # Informations indicatives : n'entrent dans aucun calcul.
+        vol.Optional("company"): vol.Any(None, cv.string),
+        vol.Optional("note"): vol.Any(None, cv.string),
+        vol.Optional("cost"): vol.Any(None, "", vol.Coerce(float)),
+    }
+)
+
 EXPORT_CSV_SCHEMA = vol.Schema(
     {
         vol.Optional("season"): _valid_season,
@@ -260,6 +286,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
+    obligations = await _async_setup_obligations(hass, entry)
+
     def _start_month() -> int:
         return entry.options.get(CONF_SEASON_START_MONTH, DEFAULT_SEASON_START_MONTH)
 
@@ -271,6 +299,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     def _notify() -> None:
         async_dispatcher_send(hass, f"suivi_stock_pellet_update_{entry.entry_id}")
+
+    async def _handle_set_obligation(call: ServiceCall) -> None:
+        kind = call.data["kind"]
+        poele = call.data.get("poele") or ""
+        clear = call.data.get("clear", False)
+        value = call.data.get(ATTR_DATE)
+        if clear == (value is not None):
+            raise ServiceValidationError(
+                "Indique soit une date, soit clear: true pour l'effacer"
+            )
+        details = {k: call.data[k] for k in ("company", "note", "cost") if k in call.data}
+        if clear and details:
+            raise ServiceValidationError(
+                "Entreprise, note et coût ne peuvent pas accompagner un effacement"
+            )
+        try:
+            await obligations.async_set_date(
+                poele, kind, None if clear else value, details or None
+            )
+        except ValueError as err:
+            raise ServiceValidationError(str(err)) from err
+        _notify()
 
     async def _handle_log_consumption(call: ServiceCall) -> None:
         unit = call.data.get(ATTR_UNIT, "bag")
@@ -643,6 +693,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         schema=EXPORT_CSV_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_OBLIGATION,
+        _handle_set_obligation,
+        schema=SET_OBLIGATION_SCHEMA,
+    )
 
     async_register_ws_api(hass)
 
@@ -667,6 +723,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             SERVICE_LOG_ENTRETIEN,
             SERVICE_LOG_NETTOYAGE,
             SERVICE_EXPORT_CSV,
+            SERVICE_SET_OBLIGATION,
         ):
             if hass.services.has_service(DOMAIN, service):
                 hass.services.async_remove(DOMAIN, service)
@@ -775,6 +832,43 @@ async def _async_sync_lovelace_resource(hass: HomeAssistant, _now=None) -> None:
         )
         add_extra_js_url(hass, f"{CARD_URL_PATH}?v={CARD_VERSION}")
 
+async def _async_setup_obligations(
+    hass: HomeAssistant, entry: ConfigEntry
+) -> ObligationManager:
+    """Load the annual-obligation dates and schedule their notifications.
+
+    Le controle tourne chaque jour a OBLIGATION_CHECK_HOUR et une fois au
+    demarrage de Home Assistant (rattrapage si il etait eteint a l'heure
+    prevue). Chaque echeance n'est notifiee qu'une fois : le marqueur est
+    conserve dans le stockage, donc il survit aux redemarrages.
+    """
+    manager = ObligationManager(hass, entry.entry_id)
+    await manager.async_load()
+    await manager.async_sync_poeles(entry.options.get(CONF_POELES, []) or [])
+    hass.data.setdefault(OBLIGATIONS_DATA_KEY, {})[entry.entry_id] = manager
+
+    async def _check(_now=None) -> None:
+        try:
+            await manager.async_check_notifications(
+                dt_util.now().date(),
+                entry.options.get(
+                    CONF_OBLIGATION_NOTIFY_DAYS, DEFAULT_OBLIGATION_NOTIFY_DAYS
+                ),
+                entry.options.get(CONF_OBLIGATION_NOTIFY_SERVICE) or None,
+                entry.options.get(CONF_POELES, []) or [],
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Controle des obligations annuelles en echec")
+
+    entry.async_on_unload(
+        async_track_time_change(
+            hass, _check, hour=OBLIGATION_CHECK_HOUR, minute=0, second=0
+        )
+    )
+    entry.async_on_unload(async_at_started(hass, _check))
+    return manager
+
+
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Reload the config entry when its options are changed."""
     await hass.config_entries.async_reload(entry.entry_id)
@@ -784,4 +878,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
         hass.data[DOMAIN].pop(entry.entry_id, None)
+        hass.data.get(OBLIGATIONS_DATA_KEY, {}).pop(entry.entry_id, None)
     return unload_ok

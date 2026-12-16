@@ -41,12 +41,15 @@
           "price_per_kg": "Prix moyen au kg (€)",
           "calorific_value_kwh_per_kg": "Pouvoir calorifique (kWh/kg)",
           "season_start_month": "Mois de début de saison",
-"default_bag_qty": "Quantité de sacs par défaut (bouton rapide)"
+"default_bag_qty": "Quantité de sacs par défaut (bouton rapide)",
+          "obligation_notify_days": "Notifier X jours avant l'échéance (Obligation annuelle)",
+          "obligation_notify_service": "Appareils à notifier (facultatif, plusieurs possibles)"
         }
       }
     },
     "error": {
-      "season_start_month_locked": "Le mois de début de saison ne peut plus être modifié car le journal contient déjà des données."
+      "season_start_month_locked": "Le mois de début de saison ne peut plus être modifié car le journal contient déjà des données.",
+      "invalid_notify_service": "Cible invalide : utilise le format notify.nom."
     }
   },
   "selector": {
