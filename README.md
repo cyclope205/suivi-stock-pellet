@@ -268,6 +268,8 @@ Section **masquable** de la carte (option `show_obligation`, **désactivée par 
 
 ### Notifications
 
+**Notifications à configurer dans l'intégration** : les réglages se trouvent en bas de la page du formulaire **Configurer** (voir le tableau ci-dessous).
+
 Chaque échéance déclenche **une seule notification** (notification persistante Home Assistant, et en plus une notification sur un appareil mobile si un service est configuré). Le contrôle a lieu chaque jour à 8 h et au démarrage de Home Assistant : si Home Assistant était éteint le jour prévu, la notification est rattrapée au démarrage. Modifier ou effacer une date réinitialise la notification de cette ligne.
 
 Dans **Configurer** sur l'intégration :
