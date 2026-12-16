@@ -17,6 +17,7 @@ from custom_components.suivi_stock_pellet import (
     SERVICE_LOG_MAINTENANCE,
     SERVICE_LOG_NETTOYAGE,
     SERVICE_LOG_PURCHASE,
+    SERVICE_SET_OBLIGATION,
     SERVICE_SET_STOCK_INITIAL,
     SERVICE_UNDO_LAST_ENTRY,
     async_setup_entry,
@@ -71,6 +72,7 @@ async def test_setup_registers_all_services_and_unload_removes_them():
         patch("custom_components.suivi_stock_pellet.PelletJournal", return_value=journal),
         patch("custom_components.suivi_stock_pellet.async_register_ws_api"),
         patch("custom_components.suivi_stock_pellet._async_register_card", new=AsyncMock()),
+        patch("custom_components.suivi_stock_pellet._async_setup_obligations", new=AsyncMock(return_value=MagicMock())),
     ):
         assert await async_setup_entry(hass, entry) is True
 
@@ -86,6 +88,7 @@ async def test_setup_registers_all_services_and_unload_removes_them():
         SERVICE_LOG_MAINTENANCE,
         SERVICE_LOG_ENTRETIEN,
         SERVICE_LOG_NETTOYAGE,
+        SERVICE_SET_OBLIGATION,
     }
     assert {service for domain, service in services.registered if domain == DOMAIN} == expected
     assert hass.config_entries.async_forward_entry_setups.await_count == 1
@@ -96,6 +99,6 @@ async def test_setup_registers_all_services_and_unload_removes_them():
     assert services.registered == {}
 
     assert await async_unload_entry(hass, entry) is True
-    assert len(services.removed) == 11
+    assert len(services.removed) == 12
     assert hass.data[DOMAIN] == {}
     assert unload_callbacks

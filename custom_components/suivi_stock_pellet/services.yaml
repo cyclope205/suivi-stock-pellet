@@ -422,3 +422,60 @@ export_csv:
               value: entretien
             - label: Nettoyage
               value: nettoyage
+
+set_obligation:
+  name: Définir une obligation annuelle
+  description: Enregistre (ou efface) la date de dernière intervention d'une obligation annuelle (entretien du poêle, ramonage). L'échéance est calculée automatiquement à +12 mois. Aucun coût ni entrée d'historique n'est créé.
+  fields:
+    kind:
+      name: Obligation
+      description: Type d'obligation annuelle.
+      required: true
+      selector:
+        select:
+          options:
+            - label: Entretien du poêle
+              value: entretien
+            - label: Ramonage
+              value: ramonage
+    date:
+      name: Date de dernière intervention
+      description: Date à enregistrer. À omettre si tu utilises « Effacer ».
+      required: false
+      selector:
+        date: {}
+    clear:
+      name: Effacer
+      description: Efface la date enregistrée (à utiliser sans date).
+      required: false
+      default: false
+      selector:
+        boolean: {}
+    poele:
+      name: Poêle
+      description: Nom du poêle (facultatif, seulement si plusieurs poêles sont configurés).
+      required: false
+      selector:
+        text: {}
+    company:
+      name: Entreprise
+      description: Entreprise intervenue (facultatif, indicatif, sans effet sur les calculs). Vide pour effacer.
+      required: false
+      selector:
+        text: {}
+    note:
+      name: Note
+      description: Note libre (facultatif, indicatif, sans effet sur les calculs). Vide pour effacer.
+      required: false
+      selector:
+        text: {}
+    cost:
+      name: Coût
+      description: Coût en euros (facultatif, indicatif ; n'est ajouté ni aux dépenses ni aux totaux de la carte).
+      required: false
+      selector:
+        number:
+          min: 0
+          step: 0.01
+          unit_of_measurement: €
+          mode: box

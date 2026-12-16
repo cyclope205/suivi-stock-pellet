@@ -52,6 +52,7 @@ Intégration Home Assistant pour suivre le stock, la consommation et les achats 
 - [Saisons de chauffe](#saisons-de-chauffe)
 - [Import et export CSV](#import-et-export-csv)
 - [Maintenance, entretien et nettoyage](#maintenance-entretien-et-nettoyage)
+- [Obligation annuelle](#obligation-annuelle)
 - [Carte Lovelace](#carte-lovelace)
 - [Suivi de plusieurs poêles](#suivi-de-plusieurs-poêles)
 - [Entités créées](#entités-créées)
@@ -169,6 +170,7 @@ Les options `show_price_chart`, `show_maintenance_chart`, `show_entretien_chart`
 - `suivi_stock_pellet.log_entretien` (`price_eur`, `season` facultative, `date` facultative, `note` facultative, `poele` facultatif) — enregistre un coût d'entretien
 - `suivi_stock_pellet.log_nettoyage` (`season` facultative, `date` facultative, `note` facultative, `poele` facultatif) — enregistre un nettoyage ; pas de `price_eur`, ce type n'a jamais de coût
 - `suivi_stock_pellet.export_csv` (`season` facultative — toutes les saisons si absente, `date_from`/`date_to` facultatives, `types` facultatif) — génère un CSV au format "journal" (utilisé en interne par le bouton "Exporter CSV")
+- `suivi_stock_pellet.set_obligation` (`kind` : `entretien` ou `ramonage`, `date` — dernière intervention — ou `clear: true` pour l'effacer, `poele` facultatif, `company`, `note` et `cost` facultatifs, indicatifs) — voir [Obligation annuelle](#obligation-annuelle)
 
 ## Unités et prix (sacs / kg)
 
@@ -251,6 +253,29 @@ Trois types de saisies suivent la vie du poêle indépendamment du stock de gran
 Trois boutons dédiés ("Maintenance" / "Nettoyage" / "Entretien") ouvrent chacun un formulaire utilisable même sur une saison passée via le champ saison. Maintenance et Entretien demandent un coût, une date et une note libre ; Nettoyage ne demande qu'une date et une note libre, puisqu'il ne porte jamais de coût.
 
 Ces saisies apparaissent dans l'historique avec leur note, dans le calendrier avec une couleur dédiée par type (voir [Carte Lovelace](#carte-lovelace) pour le détail des couleurs), et pour Maintenance/Entretien alimentent en plus deux tuiles ("Coût maintenance", "Coût entretien") ainsi que deux courbes "par saison" masquables — Nettoyage n'a pas d'équivalent, n'ayant aucun coût à représenter.
+
+## Obligation annuelle
+
+Section **masquable** de la carte (option `show_obligation`, **désactivée par défaut**) pour suivre deux obligations annuelles : **Entretien du poêle** et **Ramonage**.
+
+- Chaque ligne a deux cellules : à gauche la **date de dernière intervention**, saisie à la main (clic sur la cellule), à droite la **prochaine échéance**, calculée automatiquement à **+12 mois**.
+- La cellule d'échéance est **verte** les 11 premiers mois, **orange** le dernier mois (jour de l'échéance inclus), **rouge** une fois l'échéance dépassée. Une icône accompagne la couleur : coche (vert), alerte (orange), point d'exclamation (rouge). Un clic sur le titre « Obligation annuelle » masque la section, un nouveau clic l'affiche (choix mémorisé par navigateur).
+- **Aucun coût et aucune saisie d'historique** ne sont créés : les dates sont stockées à part du journal et n'ont aucun effet sur le stock, les coûts, les totaux ni l'export CSV. Les boutons Maintenance / Entretien existants restent là pour enregistrer un coût.
+- **Entreprise, note et coût (facultatifs)** : le formulaire de chaque ligne permet de noter l'entreprise intervenue, une note et un coût. Ce sont de simples informations : elles n'entrent dans aucun calcul (échéance, couleurs, dépenses et totaux de la carte) ni dans le journal.
+- **Plusieurs poêles** : chaque poêle a ses propres dates. Une carte dédiée à un poêle n'affiche que ses deux lignes ; sans poêle dédié et avec au moins 2 poêles configurés, une paire de lignes est affichée par poêle.
+
+### Notifications
+
+Chaque échéance déclenche **une seule notification** (notification persistante Home Assistant, et en plus une notification sur un appareil mobile si un service est configuré). Le contrôle a lieu chaque jour à 8 h et au démarrage de Home Assistant : si Home Assistant était éteint le jour prévu, la notification est rattrapée au démarrage. Modifier ou effacer une date réinitialise la notification de cette ligne.
+
+Dans **Configurer** sur l'intégration :
+
+| Paramètre | Description | Défaut |
+|---|---|---|
+| Notifier X jours avant l'échéance | Nombre de jours avant l'échéance | 30 |
+| Appareils à notifier | Liste à choix multiples : les téléphones de votre installation (`notify.mobile_app_<appareil>`) et les entités notify comme Telegram (facultatif ; les enceintes ne sont pas proposées) | vide |
+
+> Les dates sont rattachées au **nom** du poêle. En passant de 1 à 2 poêles, les dates déjà saisies sont reportées sur le **premier** poêle de la liste ; en renommant un poêle (même nombre de poêles, même position), elles suivent le nouveau nom.
 
 ## Carte Lovelace
 

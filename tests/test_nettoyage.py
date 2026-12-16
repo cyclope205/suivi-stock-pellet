@@ -132,6 +132,7 @@ async def test_log_nettoyage_service_handler_stores_entry():
         patch("custom_components.suivi_stock_pellet.PelletJournal", return_value=journal),
         patch("custom_components.suivi_stock_pellet.async_register_ws_api"),
         patch("custom_components.suivi_stock_pellet._async_register_card", new=AsyncMock()),
+        patch("custom_components.suivi_stock_pellet._async_setup_obligations", new=AsyncMock(return_value=MagicMock())),
     ):
         await async_setup_entry(hass, entry)
 

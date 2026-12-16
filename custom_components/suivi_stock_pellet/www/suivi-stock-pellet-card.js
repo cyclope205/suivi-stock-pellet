@@ -91,6 +91,21 @@
     ".undo-row button { display: inline-flex; align-items: center; gap: 4px; background: none; border: none; color: var(--secondary-text-color, #999); font-size: 0.78em; cursor: pointer; padding: 4px; }",
     ".undo-row button ha-icon { --mdc-icon-size: 14px; }",
     ".undo-row button:hover { color: var(--primary-text-color, inherit); }",
+    ".obligation-section { margin: 4px 0 16px; }",
+    ".obligation-title { display: flex; align-items: center; gap: 6px; font-size: 0.78em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; opacity: 0.8; margin-bottom: 8px; }",
+    ".obligation-title ha-icon { --mdc-icon-size: 16px; }",
+    ".obligation-title { cursor: pointer; user-select: none; }",
+    ".obligation-title .obligation-chevron { margin-left: auto; }",
+    ".obligation-body.collapsed { display: none; }",
+    ".obligation-poele { font-size: 0.74em; font-weight: 600; opacity: 0.7; margin: 6px 0 4px; }",
+    ".obligation-row { margin-bottom: 8px; }",
+    ".obligation-cell.obligation-last { cursor: pointer; }",
+    ".obligation-cell.obligation-last:hover { filter: brightness(1.08); }",
+    ".obligation-cell .stat-value { white-space: normal; }",
+    ".obligation-legend { font-size: 0.72em; opacity: 0.8; margin-top: 2px; }",
+    ".obligation-edit { margin-bottom: 8px; }",
+    ".obligation-edit .form-actions { display: flex; gap: 8px; }",
+    ".obligation-edit .form-actions button.obligation-secondary { background: var(--secondary-background-color, rgba(127,127,127,0.15)); color: inherit; }",
     ".chart-section { margin-top: 14px; }",
     ".chart-title { display: flex; align-items: center; gap: 6px; font-weight: 700; opacity: 0.85; margin-bottom: 10px; font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.03em; }",
     ".chart-title.collapsible { cursor: pointer; user-select: none; }",
@@ -256,6 +271,7 @@
     show_csv_import: true,
     show_csv_export: true,
     show_secondary_actions: true,
+    show_obligation: false,
   };
 
   var TOGGLE_FIELDS = [
@@ -273,7 +289,8 @@
     { key: "show_cost_total_chart", label: "Graphique coût total par saison (achat + maintenance + entretien)" },
     { key: "show_csv_import", label: "Bouton Importer CSV" },
     { key: "show_csv_export", label: "Bouton Exporter CSV" },
-    { key: "show_secondary_actions", label: "Boutons Maintenance / Achat / Entretien (2e rangée)" }
+    { key: "show_secondary_actions", label: "Boutons Maintenance / Achat / Entretien (2e rangée)" },
+    { key: "show_obligation", label: "Section Obligation annuelle (entretien du poêle, ramonage)" }
   ];
 
   var TOGGLE_GROUPS = [
@@ -281,7 +298,8 @@
     { key: "group_cost_chart", title: "Graphique de coût par saison", fields: ["show_price_chart", "show_maintenance_chart", "show_entretien_chart", "show_achat_chart", "show_cost_total_chart"] },
     { key: "group_consumption_chart", title: "Graphique de consommation", fields: ["show_monthly_chart"] },
     { key: "group_history_calendar", title: "Historique & calendrier", fields: ["show_history", "show_calendar"] },
-    { key: "group_actions", title: "Saisie & actions", fields: ["show_actions", "show_secondary_actions", "show_csv_import", "show_csv_export"] }
+    { key: "group_actions", title: "Saisie & actions", fields: ["show_actions", "show_secondary_actions", "show_csv_import", "show_csv_export"] },
+    { key: "group_obligation", title: "Obligation annuelle", fields: ["show_obligation"] }
   ];
 
   function findEntity(hass, key) {
@@ -317,6 +335,13 @@
     el.setAttribute("icon", name);
     return el;
   }
+
+  // Icone d'etat de l'obligation annuelle, en plus de la couleur.
+  var OBLIGATION_STATE_ICONS = {
+    ok: "mdi:check-circle",
+    soon: "mdi:alert",
+    overdue: "mdi:alert-circle"
+  };
 
   function badge(name, color, size) {
     var wrap = document.createElement("div");
@@ -918,6 +943,13 @@ if (cfg.show_csv_import) {
           });
         });
 
+      }
+
+      if (cfg.show_obligation) {
+        var obligationSection = document.createElement("div");
+        obligationSection.className = "obligation-section";
+        card.appendChild(obligationSection);
+        els.obligation = obligationSection;
       }
 
       var bottomWrap = document.createElement("div");
@@ -1783,6 +1815,7 @@ if (header === null || !lines.length) {
 
       var stockAttrs = hass.states[stockId].attributes || {};
       this._currentSeason = stockAttrs.saison || "";
+      this._refreshObligations();
       this._bagWeight = stockAttrs.poids_sac_kg || 15;
       this._defaultBagQty = stockAttrs.default_bag_qty || 1;
       if (els.btnQuick && els.btnQuick._qtyLabelNode) {
@@ -1932,6 +1965,282 @@ if (header === null || !lines.length) {
         .catch(function () {
           self._seasonDataPending = false;
         });
+    }
+
+    _refreshObligations(force) {
+      // Section "Obligation annuelle" : dates saisies a la main (hors
+      // journal) lues via une commande WebSocket dediee. Aucune donnee du
+      // journal n'est lue ni modifiee ici.
+      var self = this;
+      if (!this._els || !this._els.obligation) return;
+      if (!this._hass || !this._hass.connection) return;
+      var now = Date.now();
+      if (this._obligationPending) return;
+      if (!force && this._obligationFetchedAt && now - this._obligationFetchedAt < 60000) return;
+      this._obligationPending = true;
+      var msg = { type: "suivi_stock_pellet/obligations" };
+      if (this._entryId) msg.entry_id = this._entryId;
+      this._hass.connection
+        .sendMessagePromise(msg)
+        .then(function (result) {
+          self._obligationPending = false;
+          self._obligationFetchedAt = Date.now();
+          // Un rafraichissement automatique ne doit pas fermer un
+          // formulaire en cours de saisie.
+          if (!force && self._els.obligation.querySelector(".obligation-edit.visible")) return;
+          self._renderObligations(result || {});
+        })
+        .catch(function () {
+          self._obligationPending = false;
+        });
+    }
+
+    _renderObligations(result) {
+      var self = this;
+      var cfg = this._config || DEFAULT_CONFIG;
+      var host = this._els.obligation;
+      var poeles = result.poeles || [];
+      var rows = result.rows || [];
+      if (cfg.poele && poeles.length >= 2) {
+        rows = rows.filter(function (r) { return r.poele === cfg.poele; });
+      }
+      var stateColors = { ok: COLORS.green, soon: COLORS.amber, overdue: COLORS.red };
+      var NEUTRAL = "158, 158, 158";
+      function fmt(iso) {
+        if (!iso) return "";
+        var p = iso.split("-");
+        return p[2] + "/" + p[1] + "/" + p[0];
+      }
+      function legend(row) {
+        if (!row.date) return "Non renseigné";
+        var d = row.days_left;
+        if (d > 1) return "dans " + d + " jours";
+        if (d === 1) return "demain";
+        if (d === 0) return "échéance aujourd'hui";
+        return "dépassée de " + (-d) + (d === -1 ? " jour" : " jours");
+      }
+      host.innerHTML = "";
+      var title = document.createElement("div");
+      title.className = "obligation-title";
+      title.appendChild(icon("mdi:calendar-check"));
+      var titleText = document.createElement("span");
+      titleText.textContent = "Obligation annuelle";
+      title.appendChild(titleText);
+      var chevron = icon("mdi:chevron-up");
+      chevron.className = "obligation-chevron";
+      title.appendChild(chevron);
+      host.appendChild(title);
+
+      // Clic sur le titre : masque / affiche la partie "Obligation annuelle".
+      // Le choix est memorise par navigateur (comme le bas de la carte).
+      var OBLIGATION_COLLAPSE_KEY = "suivi_stock_pellet_obligation_collapsed";
+      if (this._obligationCollapsed === undefined) {
+        try {
+          this._obligationCollapsed = localStorage.getItem(OBLIGATION_COLLAPSE_KEY) === "1";
+        } catch (e) {
+          this._obligationCollapsed = false;
+        }
+      }
+      var body = document.createElement("div");
+      body.className = "obligation-body";
+      function applyCollapse() {
+        body.classList.toggle("collapsed", !!self._obligationCollapsed);
+        chevron.setAttribute("icon", self._obligationCollapsed ? "mdi:chevron-down" : "mdi:chevron-up");
+        title.setAttribute("aria-expanded", self._obligationCollapsed ? "false" : "true");
+      }
+      function toggleSection() {
+        self._obligationCollapsed = !self._obligationCollapsed;
+        applyCollapse();
+        try {
+          localStorage.setItem(OBLIGATION_COLLAPSE_KEY, self._obligationCollapsed ? "1" : "0");
+        } catch (e) { /* stockage indisponible : l'etat reste en memoire */ }
+      }
+      title.setAttribute("role", "button");
+      title.tabIndex = 0;
+      title.addEventListener("click", toggleSection);
+      title.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggleSection(); }
+      });
+      applyCollapse();
+      host.appendChild(body);
+
+      var lastPoele = null;
+      rows.forEach(function (row) {
+        if (poeles.length >= 2 && !cfg.poele && row.poele !== lastPoele) {
+          var head = document.createElement("div");
+          head.className = "obligation-poele";
+          head.textContent = row.poele;
+          body.appendChild(head);
+        }
+        lastPoele = row.poele;
+
+        var color = (row.state && stateColors[row.state]) || NEUTRAL;
+        var line = document.createElement("div");
+        line.className = "stats obligation-row";
+
+        var left = document.createElement("div");
+        left.className = "stat obligation-cell obligation-last";
+        left.setAttribute("role", "button");
+        left.tabIndex = 0;
+        left.title = "Cliquer pour saisir la date de dernière intervention";
+        left.appendChild(badge(row.kind === "ramonage" ? "mdi:broom" : "mdi:wrench", NEUTRAL));
+        var leftText = document.createElement("div");
+        leftText.className = "stat-text";
+        var leftLabel = document.createElement("div");
+        leftLabel.className = "stat-label";
+        leftLabel.textContent = row.label;
+        var leftValue = document.createElement("div");
+        leftValue.className = "stat-value";
+        leftValue.textContent = row.date ? fmt(row.date) : "À renseigner";
+        var leftLegend = document.createElement("div");
+        leftLegend.className = "obligation-legend";
+        leftLegend.textContent = "Dernière intervention";
+        var info = [];
+        if (row.company) info.push(row.company);
+        if (row.cost !== null && row.cost !== undefined) {
+          info.push(Number(row.cost).toFixed(2).replace(".", ",") + " €");
+        }
+        var leftInfo = null;
+        if (info.length) {
+          leftInfo = document.createElement("div");
+          leftInfo.className = "obligation-legend";
+          leftInfo.textContent = info.join(" · ");
+        }
+        if (row.note) left.title = row.note;
+        leftText.appendChild(leftLabel);
+        leftText.appendChild(leftValue);
+        leftText.appendChild(leftLegend);
+        if (leftInfo) leftText.appendChild(leftInfo);
+        left.appendChild(leftText);
+
+        var right = document.createElement("div");
+        right.className = "stat obligation-cell obligation-next";
+        right.style.background = "rgba(" + color + ", 0.12)";
+        right.style.border = "1px solid rgba(" + color + ", 0.45)";
+        right.appendChild(badge(OBLIGATION_STATE_ICONS[row.state] || "mdi:calendar-clock", color));
+        var rightText = document.createElement("div");
+        rightText.className = "stat-text";
+        var rightLabel = document.createElement("div");
+        rightLabel.className = "stat-label";
+        rightLabel.textContent = "Prochaine échéance";
+        var rightValue = document.createElement("div");
+        rightValue.className = "stat-value";
+        rightValue.textContent = row.next_due ? fmt(row.next_due) : "—";
+        if (row.state) rightValue.style.color = "rgb(" + color + ")";
+        var rightLegend = document.createElement("div");
+        rightLegend.className = "obligation-legend";
+        rightLegend.textContent = legend(row);
+        rightText.appendChild(rightLabel);
+        rightText.appendChild(rightValue);
+        rightText.appendChild(rightLegend);
+        right.appendChild(rightText);
+
+        line.appendChild(left);
+        line.appendChild(right);
+        body.appendChild(line);
+
+        var edit = self._buildObligationEditor(row);
+        body.appendChild(edit);
+        function toggle() { edit.classList.toggle("visible"); }
+        left.addEventListener("click", toggle);
+        left.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(); }
+        });
+      });
+    }
+
+    _buildObligationEditor(row) {
+      var self = this;
+      var el = document.createElement("div");
+      el.className = "form obligation-edit";
+      var wrap = document.createElement("div");
+      var label = document.createElement("label");
+      label.textContent = row.label + " : date de dernière intervention";
+      var input = document.createElement("input");
+      input.type = "date";
+      input.value = row.date || todayIso();
+      wrap.appendChild(label);
+      wrap.appendChild(input);
+      el.appendChild(wrap);
+
+      // Informations indicatives : aucune incidence sur l'echeance, les
+      // couleurs, les depenses ni les totaux de la carte.
+      function extraField(text, type, value, placeholder) {
+        var box = document.createElement("div");
+        var lab = document.createElement("label");
+        lab.textContent = text;
+        var inp = document.createElement("input");
+        inp.type = type;
+        inp.value = value;
+        if (placeholder) inp.placeholder = placeholder;
+        if (type === "number") { inp.min = "0"; inp.step = "0.01"; }
+        box.appendChild(lab);
+        box.appendChild(inp);
+        el.appendChild(box);
+        return inp;
+      }
+      var companyInput = extraField("Entreprise (facultatif)", "text", row.company || "", "");
+      var noteInput = extraField("Note (facultatif)", "text", row.note || "", "");
+      var costInput = extraField(
+        "Coût en € (facultatif)", "number",
+        row.cost !== null && row.cost !== undefined ? String(row.cost) : "", ""
+      );
+      var annotation = document.createElement("div");
+      annotation.className = "obligation-legend";
+      annotation.textContent =
+        "Information seulement : l'entreprise, la note et le coût n'entrent dans aucun calcul " +
+        "(échéance, couleurs, dépenses et totaux de la carte).";
+      el.appendChild(annotation);
+
+      var actions = document.createElement("div");
+      actions.className = "form-actions";
+      var save = document.createElement("button");
+      save.type = "button";
+      save.textContent = "Enregistrer";
+      var clear = document.createElement("button");
+      clear.type = "button";
+      clear.className = "obligation-secondary";
+      clear.textContent = "Effacer";
+      clear.style.display = row.date ? "" : "none";
+      var cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "obligation-secondary";
+      cancel.textContent = "Annuler";
+      actions.appendChild(save);
+      actions.appendChild(clear);
+      actions.appendChild(cancel);
+      el.appendChild(actions);
+
+      function call(data, buttons) {
+        buttons.forEach(function (b) { b.disabled = true; });
+        self._hass
+          .callService("suivi_stock_pellet", "set_obligation", data)
+          .then(function () {
+            self._refreshObligations(true);
+          })
+          .catch(function (err) {
+            alert("Échec de l'enregistrement : " + ((err && err.message) || String(err)));
+          })
+          .finally(function () {
+            buttons.forEach(function (b) { b.disabled = false; });
+          });
+      }
+      save.addEventListener("click", function () {
+        if (!input.value) return;
+        call({
+          kind: row.kind,
+          poele: row.poele || undefined,
+          date: input.value,
+          company: companyInput.value,
+          note: noteInput.value,
+          cost: costInput.value === "" ? null : Number(costInput.value)
+        }, [save, clear]);
+      });
+      clear.addEventListener("click", function () {
+        call({ kind: row.kind, poele: row.poele || undefined, clear: true }, [save, clear]);
+      });
+      cancel.addEventListener("click", function () { el.classList.remove("visible"); });
+      return el;
     }
 
     _applySeasonData(result) {
