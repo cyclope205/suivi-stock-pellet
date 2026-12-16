@@ -258,6 +258,8 @@ Ces saisies apparaissent dans l'historique avec leur note, dans le calendrier av
 
 Section **masquable** de la carte (option `show_obligation`, **désactivée par défaut**) pour suivre deux obligations annuelles : **Entretien du poêle** et **Ramonage**.
 
+<img width="400" alt="Section Obligation annuelle avec le formulaire de saisie (entreprise, note, coût)" src="https://raw.githubusercontent.com/cyclope205/suivi-stock-pellet/main/docs/screenshots/obligation-annuelle.png" />
+
 - Chaque ligne a deux cellules : à gauche la **date de dernière intervention**, saisie à la main (clic sur la cellule), à droite la **prochaine échéance**, calculée automatiquement à **+12 mois**.
 - La cellule d'échéance est **verte** les 11 premiers mois, **orange** le dernier mois (jour de l'échéance inclus), **rouge** une fois l'échéance dépassée. Une icône accompagne la couleur : coche (vert), alerte (orange), point d'exclamation (rouge). Un clic sur le titre « Obligation annuelle » masque la section, un nouveau clic l'affiche (choix mémorisé par navigateur).
 - **Aucun coût et aucune saisie d'historique** ne sont créés : les dates sont stockées à part du journal et n'ont aucun effet sur le stock, les coûts, les totaux ni l'export CSV. Les boutons Maintenance / Entretien existants restent là pour enregistrer un coût.
