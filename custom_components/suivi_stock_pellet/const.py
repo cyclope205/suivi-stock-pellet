@@ -53,6 +53,14 @@ OBLIGATION_KIND_RAMONAGE = "ramonage"
 OBLIGATION_KINDS = (OBLIGATION_KIND_ENTRETIEN, OBLIGATION_KIND_RAMONAGE)
 # Heure locale du controle quotidien des notifications.
 OBLIGATION_CHECK_HOUR = 8
+# "Rappel de nettoyage courant" : optionnel, desactive par defaut (0 = seuil
+# inactif). Seuil en sacs brules et/ou en jours depuis le dernier nettoyage ;
+# le premier atteint declenche l'alerte. Memes cibles de notification que
+# l'obligation annuelle (CONF_OBLIGATION_NOTIFY_SERVICE).
+CONF_NETTOYAGE_REMINDER_BAGS = "nettoyage_reminder_bags"
+CONF_NETTOYAGE_REMINDER_DAYS = "nettoyage_reminder_days"
+DEFAULT_NETTOYAGE_REMINDER_BAGS = 0
+DEFAULT_NETTOYAGE_REMINDER_DAYS = 0
 # Cle hass.data des gestionnaires d'obligations, par entree. Distincte de
 # hass.data[DOMAIN] : ce dernier ne contient que des PelletJournal et le code
 # existant (ws_api, options flow) itere dessus tel quel.

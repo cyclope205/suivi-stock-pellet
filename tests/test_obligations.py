@@ -395,6 +395,10 @@ async def _setup_with_manager():
             "custom_components.suivi_stock_pellet._async_setup_obligations",
             new=AsyncMock(return_value=manager),
         ),
+        patch(
+            "custom_components.suivi_stock_pellet._async_setup_nettoyage_reminder",
+            new=AsyncMock(return_value=AsyncMock()),
+        ),
     ):
         await async_setup_entry(hass, entry)
     return services.registered[(DOMAIN, SERVICE_SET_OBLIGATION)], manager, journal, hass

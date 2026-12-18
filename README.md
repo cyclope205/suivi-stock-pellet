@@ -254,6 +254,22 @@ Trois boutons dédiés ("Maintenance" / "Nettoyage" / "Entretien") ouvrent chacu
 
 Ces saisies apparaissent dans l'historique avec leur note, dans le calendrier avec une couleur dédiée par type (voir [Carte Lovelace](#carte-lovelace) pour le détail des couleurs), et pour Maintenance/Entretien alimentent en plus deux tuiles ("Coût maintenance", "Coût entretien") ainsi que deux courbes "par saison" masquables — Nettoyage n'a pas d'équivalent, n'ayant aucun coût à représenter.
 
+### Rappel de nettoyage courant (facultatif)
+
+Un rappel optionnel, **désactivé par défaut**, prévient quand il est temps de nettoyer le brasero et la vitre. Il se règle dans **Configurer** sur l'intégration, avec deux seuils (`0` = seuil inactif) :
+
+- **sacs brûlés** depuis le dernier nettoyage ;
+- **jours** écoulés depuis le dernier nettoyage.
+
+Le premier seuil atteint déclenche le rappel. Le compteur repart de zéro dès que vous enregistrez un nettoyage avec le bouton « Nettoyage » existant : rien de plus à faire.
+
+- Un badge « Nettoyage du poêle à prévoir » s'affiche **juste au-dessus des boutons** (Consommation / Nettoyage / +1 sac) tant que le seuil est atteint, et disparaît dès qu'un nettoyage est enregistré. Sans réglage (ou seuil non atteint), la carte reste inchangée. Si les boutons de saisie sont masqués (`show_actions: false`), le badge reste en haut de la carte.
+- La notification (notification persistante, et appareils à notifier si configurés dans l'**Obligation annuelle**) n'est envoyée **qu'une fois par cycle de nettoyage**. Contrôle chaque jour à 8 h, au démarrage de Home Assistant et après chaque consommation ou nettoyage saisi.
+- Les notifications persistantes disparaissent au redémarrage de Home Assistant : tant que le nettoyage n'est pas fait, elle est **recréée une fois au démarrage**, sans renvoyer de notification sur les appareils.
+- **Plusieurs poêles** : chaque poêle a son propre compteur. Seules les consommations étiquetées de ce poêle comptent, et nettoyer un poêle ne remet pas l'autre à zéro. Un nettoyage saisi **sans poêle** compte pour tous les poêles. Avec un seul poêle, toute la consommation compte.
+- Tant qu'aucun nettoyage n'est enregistré, il n'y a pas de point de départ : aucun rappel n'est envoyé.
+- Le rappel lit seulement le journal : il ne modifie ni le stock, ni les coûts, ni les totaux, ni l'export CSV.
+
 ## Obligation annuelle
 
 Section **masquable** de la carte (option `show_obligation`, **désactivée par défaut**) pour suivre deux obligations annuelles : **Entretien du poêle** et **Ramonage**.

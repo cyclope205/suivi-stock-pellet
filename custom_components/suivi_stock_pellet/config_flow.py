@@ -21,6 +21,8 @@ from .const import (
     CONF_DEFAULT_BAG_QTY,
     CONF_CALORIFIC_VALUE,
     CONF_DISPLAY_UNIT,
+    CONF_NETTOYAGE_REMINDER_BAGS,
+    CONF_NETTOYAGE_REMINDER_DAYS,
     CONF_OBLIGATION_NOTIFY_DAYS,
     CONF_OBLIGATION_NOTIFY_SERVICE,
     CONF_POELES,
@@ -31,6 +33,8 @@ from .const import (
     DEFAULT_BAG_QTY,
     DEFAULT_CALORIFIC_VALUE,
     DEFAULT_DISPLAY_UNIT,
+    DEFAULT_NETTOYAGE_REMINDER_BAGS,
+    DEFAULT_NETTOYAGE_REMINDER_DAYS,
     DEFAULT_OBLIGATION_NOTIFY_DAYS,
     DEFAULT_PRICE_PER_KG,
     DEFAULT_SEASON_START_MONTH,
@@ -127,6 +131,8 @@ def _details_schema(
     with_obligation: bool = False,
     obligation_notify_days: int = DEFAULT_OBLIGATION_NOTIFY_DAYS,
     obligation_notify_service: list[str] | None = None,
+    nettoyage_reminder_bags: float = DEFAULT_NETTOYAGE_REMINDER_BAGS,
+    nettoyage_reminder_days: int = DEFAULT_NETTOYAGE_REMINDER_DAYS,
     notify_service_choices: list[str] | None = None,
 ) -> vol.Schema:
     price_key = CONF_BAG_PRICE if display_unit == "bag" else CONF_PRICE_PER_KG
@@ -151,6 +157,14 @@ def _details_schema(
                     custom_value=False,
                 )
             ),
+            # Rappel de nettoyage courant : optionnel, 0 = desactive. Le
+            # premier seuil atteint (sacs ou jours) declenche l'alerte.
+            vol.Optional(
+                CONF_NETTOYAGE_REMINDER_BAGS, default=nettoyage_reminder_bags
+            ): vol.All(vol.Coerce(float), vol.Range(min=0, max=1000)),
+            vol.Optional(
+                CONF_NETTOYAGE_REMINDER_DAYS, default=nettoyage_reminder_days
+            ): vol.All(vol.Coerce(int), vol.Range(min=0, max=365)),
         }
     return vol.Schema(
         {
@@ -327,6 +341,12 @@ class SuiviStockPelletOptionsFlow(config_entries.OptionsFlow):
                 ),
                 obligation_notify_service=normalize_notify_targets(
                     current.get(CONF_OBLIGATION_NOTIFY_SERVICE)
+                ),
+                nettoyage_reminder_bags=current.get(
+                    CONF_NETTOYAGE_REMINDER_BAGS, DEFAULT_NETTOYAGE_REMINDER_BAGS
+                ),
+                nettoyage_reminder_days=current.get(
+                    CONF_NETTOYAGE_REMINDER_DAYS, DEFAULT_NETTOYAGE_REMINDER_DAYS
                 ),
                 notify_service_choices=notify_service_choices_for(
                     self.hass,
