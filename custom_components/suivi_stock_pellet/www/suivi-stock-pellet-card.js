@@ -91,6 +91,10 @@
     ".undo-row button { display: inline-flex; align-items: center; gap: 4px; background: none; border: none; color: var(--secondary-text-color, #999); font-size: 0.78em; cursor: pointer; padding: 4px; }",
     ".undo-row button ha-icon { --mdc-icon-size: 14px; }",
     ".undo-row button:hover { color: var(--primary-text-color, inherit); }",
+    ".nettoyage-reminder { display: none; margin: 0 0 12px; }",
+    ".nettoyage-reminder.visible { display: flex; flex-direction: column; gap: 6px; }",
+    ".nettoyage-reminder-badge { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; font-size: 0.85em; font-weight: 600; background: rgba(255,167,38,0.18); border: 1px solid rgba(255,167,38,0.55); }",
+    ".nettoyage-reminder-badge ha-icon { --mdc-icon-size: 18px; color: var(--pellet-amber, #ffa726); flex: none; }",
     ".obligation-section { margin: 4px 0 16px; }",
     ".obligation-title { display: flex; align-items: center; gap: 6px; font-size: 0.78em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; opacity: 0.8; margin-bottom: 8px; }",
     ".obligation-title ha-icon { --mdc-icon-size: 16px; }",
@@ -493,6 +497,7 @@
           self._refreshSeasonsSummary();
           self._comparisonFetchedAt = 0;
           self._refreshComparison();
+          self._refreshNettoyageReminder(true);
         });
       }
 
@@ -561,6 +566,12 @@
       header.appendChild(headerRight);
       card.appendChild(header);
 
+      // Rappel de nettoyage courant : cache tant que le rappel est
+      // desactive (reglage 0 par defaut) ou qu'aucun seuil n'est atteint.
+      var nettoyageReminder = document.createElement("div");
+      nettoyageReminder.className = "nettoyage-reminder";
+      card.appendChild(nettoyageReminder);
+
       var seasonNote = document.createElement("div");
       seasonNote.className = "season-note";
       card.appendChild(seasonNote);
@@ -587,6 +598,7 @@
       card.appendChild(hero);
 
       var els = {
+        nettoyageReminder: nettoyageReminder,
         season: season,
         seasonNote: seasonNote,
         stock: stock,
@@ -774,6 +786,9 @@
           actionsRow2.appendChild(btnEntretien);
           els.btnEntretien = btnEntretien;
         }
+        // Rappel de nettoyage : juste au-dessus des boutons. Sans la zone
+        // d'actions (show_actions: false), il reste en haut de la carte.
+        actionsWrap.appendChild(nettoyageReminder);
         actionsWrap.appendChild(actionsRow1);
         if (actionsRow2.children.length) {
           actionsWrap.appendChild(actionsRow2);
@@ -1816,6 +1831,7 @@ if (header === null || !lines.length) {
       var stockAttrs = hass.states[stockId].attributes || {};
       this._currentSeason = stockAttrs.saison || "";
       this._refreshObligations();
+      this._refreshNettoyageReminder();
       this._bagWeight = stockAttrs.poids_sac_kg || 15;
       this._defaultBagQty = stockAttrs.default_bag_qty || 1;
       if (els.btnQuick && els.btnQuick._qtyLabelNode) {
@@ -1965,6 +1981,53 @@ if (header === null || !lines.length) {
         .catch(function () {
           self._seasonDataPending = false;
         });
+    }
+
+    _refreshNettoyageReminder(force) {
+      // Badge "nettoyage a prevoir" : lecture seule via une commande
+      // WebSocket dediee. Reponse vide tant que le rappel est desactive.
+      var self = this;
+      if (!this._els || !this._els.nettoyageReminder) return;
+      if (!this._hass || !this._hass.connection) return;
+      if (this._nettoyagePending && !force) return;
+      var now = Date.now();
+      if (!force && this._nettoyageFetchedAt && now - this._nettoyageFetchedAt < 30000) return;
+      this._nettoyagePending = true;
+      var msg = { type: "suivi_stock_pellet/nettoyage_reminder" };
+      if (this._entryId) msg.entry_id = this._entryId;
+      this._hass.connection
+        .sendMessagePromise(msg)
+        .then(function (result) {
+          self._nettoyagePending = false;
+          self._nettoyageFetchedAt = Date.now();
+          self._renderNettoyageReminder((result && result.statuses) || []);
+        })
+        .catch(function () {
+          self._nettoyagePending = false;
+        });
+    }
+
+    _renderNettoyageReminder(list) {
+      var host = this._els && this._els.nettoyageReminder;
+      if (!host) return;
+      while (host.firstChild) host.removeChild(host.firstChild);
+      var due = (list || []).filter(function (st) { return st && st.due; });
+      host.classList.toggle("visible", due.length > 0);
+      due.forEach(function (st) {
+        var badge = document.createElement("div");
+        badge.className = "nettoyage-reminder-badge";
+        var icon = document.createElement("ha-icon");
+        icon.setAttribute("icon", "mdi:broom");
+        var text = document.createElement("span");
+        var who = st.poele ? " (" + st.poele + ")" : "";
+        var since = st.reason === "bags"
+          ? Number(st.bags_since) + " sac(s) brûlé(s) depuis le dernier nettoyage"
+          : Number(st.days_since) + " jour(s) depuis le dernier nettoyage";
+        text.textContent = "Nettoyage du poêle" + who + " à prévoir : " + since;
+        badge.appendChild(icon);
+        badge.appendChild(text);
+        host.appendChild(badge);
+      });
     }
 
     _refreshObligations(force) {
@@ -3590,6 +3653,7 @@ if (header === null || !lines.length) {
     try {
       window.dispatchEvent(new CustomEvent("suivi_stock_pellet_data_changed", { detail: { source: this } }));
     } catch (e) {}
+    this._refreshNettoyageReminder(true);
   }
 }
 

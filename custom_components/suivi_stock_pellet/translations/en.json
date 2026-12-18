@@ -43,7 +43,9 @@
           "season_start_month": "Season start month",
 "default_bag_qty": "Default bag quantity (quick-add button)",
           "obligation_notify_days": "Notify X days before the due date (Annual obligation)",
-          "obligation_notify_service": "Devices to notify (optional, several allowed)"
+          "obligation_notify_service": "Devices to notify (optional, several allowed)",
+          "nettoyage_reminder_bags": "Cleaning reminder: bags burned since the last cleaning (0 = off)",
+          "nettoyage_reminder_days": "Cleaning reminder: days since the last cleaning (0 = off)"
         }
       }
     },

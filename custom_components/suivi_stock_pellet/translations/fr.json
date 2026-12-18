@@ -43,7 +43,9 @@
           "season_start_month": "Mois de début de saison",
 "default_bag_qty": "Quantité de sacs par défaut (bouton rapide)",
           "obligation_notify_days": "Notifier X jours avant l'échéance (Obligation annuelle)",
-          "obligation_notify_service": "Appareils à notifier (facultatif, plusieurs possibles)"
+          "obligation_notify_service": "Appareils à notifier (facultatif, plusieurs possibles)",
+          "nettoyage_reminder_bags": "Rappel de nettoyage : sacs brûlés depuis le dernier nettoyage (0 = désactivé)",
+          "nettoyage_reminder_days": "Rappel de nettoyage : jours depuis le dernier nettoyage (0 = désactivé)"
         }
       }
     },

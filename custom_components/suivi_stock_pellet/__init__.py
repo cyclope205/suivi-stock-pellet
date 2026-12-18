@@ -41,6 +41,8 @@ from .const import (
     CONF_PRICE_PER_KG,
     CONF_BAG_WEIGHT_KG,
     CONF_CALORIFIC_VALUE,
+    CONF_NETTOYAGE_REMINDER_BAGS,
+    CONF_NETTOYAGE_REMINDER_DAYS,
     CONF_OBLIGATION_NOTIFY_DAYS,
     CONF_OBLIGATION_NOTIFY_SERVICE,
     CONF_POELES,
@@ -76,6 +78,7 @@ from .const import (
     SERVICE_SET_STOCK_INITIAL,
     SERVICE_UNDO_LAST_ENTRY,
 )
+from .rappel_nettoyage import NettoyageReminder
 from .journal import PelletJournal, season_for_date
 from .obligations import ObligationManager
 from .ws_api import async_register_ws_api
@@ -287,6 +290,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     obligations = await _async_setup_obligations(hass, entry)
+    nettoyage_check = await _async_setup_nettoyage_reminder(hass, entry, journal)
 
     def _start_month() -> int:
         return entry.options.get(CONF_SEASON_START_MONTH, DEFAULT_SEASON_START_MONTH)
@@ -361,6 +365,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             poele=poele,
         )
         _notify()
+        await nettoyage_check()
 
     async def _handle_log_purchase(call: ServiceCall) -> None:
         unit = call.data.get(ATTR_UNIT, "bag")
@@ -538,6 +543,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             poele=poele,
         )
         _notify()
+        await nettoyage_check()
 
     async def _handle_export_csv(call: ServiceCall) -> dict[str, str | int]:
         """Export the journal to CSV, filtered by season/date range/type.
@@ -867,6 +873,42 @@ async def _async_setup_obligations(
     )
     entry.async_on_unload(async_at_started(hass, _check))
     return manager
+
+
+async def _async_setup_nettoyage_reminder(
+    hass: HomeAssistant, entry: ConfigEntry, journal: PelletJournal
+):
+    """Rappel de nettoyage courant (optionnel) : renvoie la fonction de controle.
+
+    Desactive par defaut : sans seuil regle, le controle ne fait rien. Il
+    tourne chaque jour a OBLIGATION_CHECK_HOUR, au demarrage de Home
+    Assistant, et apres chaque consommation ou nettoyage saisi. Chaque cycle
+    de nettoyage n'est notifie qu'une fois (marqueur conserve au stockage).
+    """
+    reminder = NettoyageReminder(hass, entry.entry_id)
+    await reminder.async_load()
+
+    async def _check(_now=None) -> None:
+        try:
+            await reminder.async_check(
+                journal,
+                entry.options.get(CONF_POELES, []) or [],
+                dt_util.now().date(),
+                entry.options.get(CONF_NETTOYAGE_REMINDER_BAGS, 0),
+                entry.options.get(CONF_NETTOYAGE_REMINDER_DAYS, 0),
+                entry.options.get(CONF_OBLIGATION_NOTIFY_SERVICE) or None,
+                entry.options.get(CONF_BAG_WEIGHT_KG, DEFAULT_BAG_WEIGHT_KG),
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Controle du rappel de nettoyage en echec")
+
+    entry.async_on_unload(
+        async_track_time_change(
+            hass, _check, hour=OBLIGATION_CHECK_HOUR, minute=0, second=0
+        )
+    )
+    entry.async_on_unload(async_at_started(hass, _check))
+    return _check
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
