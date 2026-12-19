@@ -2064,6 +2064,7 @@ if (header === null || !lines.length) {
       var host = this._els.obligation;
       var poeles = result.poeles || [];
       var rows = result.rows || [];
+      this._obligationRows = rows;
       if (cfg.poele && poeles.length >= 2) {
         rows = rows.filter(function (r) { return r.poele === cfg.poele; });
       }
@@ -2160,7 +2161,9 @@ if (header === null || !lines.length) {
         leftLegend.textContent = "Dernière intervention";
         var info = [];
         if (row.company) info.push(row.company);
-        if (row.cost !== null && row.cost !== undefined) {
+        if (row.cost_included) {
+          info.push("prix inclus");
+        } else if (row.cost !== null && row.cost !== undefined) {
           info.push(Number(row.cost).toFixed(2).replace(".", ",") + " €");
         }
         var leftInfo = null;
@@ -2248,6 +2251,34 @@ if (header === null || !lines.length) {
         "Coût en € (facultatif)", "number",
         row.cost !== null && row.cost !== undefined ? String(row.cost) : "", ""
       );
+      // Meme entreprise pour l'entretien et le ramonage, un seul prix global :
+      // le prix est saisi sur l'autre intervention, celle-ci affiche
+      // « prix inclus ». Indicatif seulement, aucun calcul.
+      var includedBox = document.createElement("div");
+      var includedLabel = document.createElement("label");
+      var includedInput = document.createElement("input");
+      includedInput.type = "checkbox";
+      includedInput.checked = !!row.cost_included;
+      includedLabel.appendChild(includedInput);
+      includedLabel.appendChild(document.createTextNode(
+        " Même entreprise, prix inclus dans l'autre intervention"
+      ));
+      includedBox.appendChild(includedLabel);
+      el.appendChild(includedBox);
+      function syncIncluded() {
+        costInput.disabled = includedInput.checked;
+        if (includedInput.checked) costInput.value = "";
+      }
+      includedInput.addEventListener("change", function () {
+        if (includedInput.checked && !companyInput.value) {
+          var other = (self._obligationRows || []).filter(function (r) {
+            return r.kind !== row.kind && (r.poele || "") === (row.poele || "");
+          })[0];
+          if (other && other.company) companyInput.value = other.company;
+        }
+        syncIncluded();
+      });
+      syncIncluded();
       var annotation = document.createElement("div");
       annotation.className = "obligation-legend";
       annotation.textContent =
@@ -2296,7 +2327,8 @@ if (header === null || !lines.length) {
           date: input.value,
           company: companyInput.value,
           note: noteInput.value,
-          cost: costInput.value === "" ? null : Number(costInput.value)
+          cost: includedInput.checked || costInput.value === "" ? null : Number(costInput.value),
+          cost_included: includedInput.checked
         }, [save, clear]);
       });
       clear.addEventListener("click", function () {
@@ -2753,7 +2785,14 @@ if (header === null || !lines.length) {
       var indexed = entries.map(function (entry, idx) {
         return { entry: entry, index: (entry.__journalIndex !== undefined ? entry.__journalIndex : idx) };
       });
-      var recent = indexed.slice().reverse();
+      // Tri par date d'affichage uniquement (le journal garde son ordre de
+      // saisie). A date egale, l'ordre de saisie est conserve ; l'index
+      // d'origine (item.index) reste celui envoye pour modifier/supprimer.
+      var recent = indexed.slice().sort(function (a, b) {
+        var da = String(a.entry.date || ""), db = String(b.entry.date || "");
+        if (da !== db) return da < db ? -1 : 1;
+        return a.index - b.index;
+      }).reverse();
       recent.forEach(function (item) {
         var entry = item.entry;
         var entryIndex = item.index;

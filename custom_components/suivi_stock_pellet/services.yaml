@@ -479,3 +479,10 @@ set_obligation:
           step: 0.01
           unit_of_measurement: €
           mode: box
+    cost_included:
+      name: Prix inclus dans l'autre intervention
+      description: Même entreprise et prix global déjà saisi sur l'autre intervention (facultatif, indicatif). Si vrai, aucun coût propre n'est enregistré et la carte affiche « prix inclus ».
+      required: false
+      default: false
+      selector:
+        boolean: {}

@@ -653,3 +653,73 @@ async def test_service_invalid_cost_is_validation_error():
     with pytest.raises(ServiceValidationError):
         await handler(_call({"kind": E, "clear": False, "date": date(2025, 6, 10),
                              "cost": float("nan")}))
+
+
+# --- Prix inclus dans l'autre intervention (meme entreprise, prix global) ---
+
+
+@pytest.mark.asyncio
+async def test_cost_included_stored_and_exposed_in_rows():
+    manager, _ = _manager()
+    await manager.async_set_date("", E, date(2025, 6, 10), {"company": "Dupont", "cost": 120})
+    await manager.async_set_date(
+        "", R, date(2025, 6, 10),
+        {"company": "Dupont", "cost": 50, "cost_included": True},
+    )
+    rows = {r["kind"]: r for r in manager.rows(date(2026, 1, 1), [])}
+    assert rows[E]["cost"] == 120.0 and rows[E]["cost_included"] is False
+    # Prix inclus : aucun prix propre, meme si un prix est envoye.
+    assert rows[R]["cost"] is None and rows[R]["cost_included"] is True
+    assert rows[R]["company"] == "Dupont"
+
+
+@pytest.mark.asyncio
+async def test_cost_included_can_be_unticked_and_price_restored():
+    manager, _ = _manager()
+    await manager.async_set_date("", R, date(2025, 6, 10), {"cost_included": True})
+    assert manager.get_cost_included("", R) is True
+    await manager.async_set_date(
+        "", R, date(2025, 6, 10), {"cost_included": False, "cost": 60}
+    )
+    assert manager.get_cost_included("", R) is False
+    assert manager.get_details("", R)["cost"] == 60.0
+
+
+@pytest.mark.asyncio
+async def test_cost_included_untouched_when_key_absent_and_cleared_with_date():
+    manager, _ = _manager()
+    await manager.async_set_date("", R, date(2025, 6, 10), {"cost_included": True})
+    await manager.async_set_date("", R, date(2025, 6, 10), {"note": "RAS"})
+    assert manager.get_cost_included("", R) is True
+    await manager.async_set_date("", R, None)
+    assert manager.get_cost_included("", R) is False
+
+
+@pytest.mark.asyncio
+async def test_cost_included_must_be_boolean():
+    manager, _ = _manager()
+    with pytest.raises(ValueError):
+        await manager.async_set_date("", R, date(2025, 6, 10), {"cost_included": "oui"})
+
+
+@pytest.mark.asyncio
+async def test_cost_included_survives_reload_and_zero_cost_still_kept():
+    manager, _ = _manager()
+    manager._store.async_load = AsyncMock(return_value={
+        "dates": {"": {"entretien": "2025-06-10", "ramonage": "2025-06-10"}},
+        "details": {"": {"entretien": {"cost": 0},
+                         "ramonage": {"cost_included": True, "company": "A"}}},
+    })
+    await manager.async_load()
+    assert manager.get_cost_included("", R) is True
+    assert manager.get_details("", R)["company"] == "A"
+    assert manager.get_details("", E)["cost"] == 0.0
+    assert manager.get_cost_included("", E) is False
+
+
+@pytest.mark.asyncio
+async def test_service_accepts_cost_included():
+    handler, manager, _, _ = await _setup_with_manager()
+    await handler(_call({"kind": R, "clear": False, "date": date(2025, 6, 10),
+                         "company": "Dupont", "cost_included": True}))
+    assert manager.get_cost_included("", R) is True

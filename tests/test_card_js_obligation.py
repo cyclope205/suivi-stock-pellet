@@ -81,3 +81,10 @@ def test_obligation_title_toggles_section_and_remembers_choice():
     assert 'title.addEventListener("click", toggleSection)' in CARD_JS
     assert ".obligation-body.collapsed { display: none; }" in CARD_JS
     assert "suivi_stock_pellet_obligation_collapsed" in CARD_JS
+
+
+def test_editor_has_cost_included_checkbox_and_row_display():
+    """Case « prix inclus » : envoyee au service, affichee « prix inclus »."""
+    assert "cost_included: includedInput.checked" in CARD_JS
+    assert 'info.push("prix inclus")' in CARD_JS
+    assert "costInput.disabled = includedInput.checked" in CARD_JS
