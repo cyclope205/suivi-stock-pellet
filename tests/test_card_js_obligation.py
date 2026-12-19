@@ -85,6 +85,32 @@ def test_obligation_title_toggles_section_and_remembers_choice():
 
 def test_editor_has_cost_included_checkbox_and_row_display():
     """Case « prix inclus » : envoyee au service, affichee « prix inclus »."""
-    assert "cost_included: includedInput.checked" in CARD_JS
+    # Ligne « prix inclus » : case = liberer ; pas de prix propre.
+    assert "cost_included: isIncludedRow && includedInput.checked" in CARD_JS
     assert 'info.push("prix inclus")' in CARD_JS
-    assert "costInput.disabled = includedInput.checked" in CARD_JS
+    assert "var blocked = isIncludedRow && includedInput.checked;" in CARD_JS
+    # Ligne qui porte le prix : la case marque l'AUTRE ligne « prix inclus »
+    # (meme entreprise, sans prix propre) ou la libere si decochee.
+    assert "followups.push({" in CARD_JS
+    assert "cost_included: true" in CARD_JS
+    assert "cost_included: false" in CARD_JS
+    # La date de l'autre intervention n'est jamais supposee identique :
+    # si elle n'en a pas, un champ dedie la demande explicitement.
+    assert "date: otherRow.date || (otherDateInput && otherDateInput.value)" in CARD_JS
+    assert "otherDateInput.value = input.value" in CARD_JS
+    assert "otherRow.date || input.value" not in CARD_JS
+
+
+def test_cost_included_checkbox_is_before_text_and_larger():
+    """Case a gauche du texte (flex), plus grande, texte non capitalise."""
+    assert 'includedLabel.className = "obligation-check"' in CARD_JS
+    assert ".form .obligation-check { display: flex;" in CARD_JS
+    assert "text-transform: none" in CARD_JS
+    assert "width: 24px; height: 24px" in CARD_JS
+
+
+def test_cost_included_hint_on_its_own_line():
+    """Precision sous le texte principal, sans parentheses."""
+    assert 'includedHint.className = "obligation-check-hint"' in CARD_JS
+    assert ".form .obligation-check-hint { display: block;" in CARD_JS
+    assert "(décocher pour saisir un prix ici)" not in CARD_JS
