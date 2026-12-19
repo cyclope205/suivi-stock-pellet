@@ -49,6 +49,9 @@ _MAX_YEAR = 2200
 _MAX_TEXT = 200
 _MAX_COST = 10_000_000
 DETAIL_FIELDS = ("company", "note", "cost")
+# Indicateur : le prix de cette intervention est inclus dans celui de l'autre
+# (meme entreprise, prix global). Stocke a part de DETAIL_FIELDS.
+COST_INCLUDED_KEY = "cost_included"
 
 
 def clean_details(details: dict[str, Any]) -> dict[str, Any]:
@@ -76,6 +79,14 @@ def clean_details(details: dict[str, Any]) -> dict[str, Any]:
             if not math.isfinite(cost) or cost < 0 or cost > _MAX_COST:
                 raise ValueError("Coût invalide")
             cleaned["cost"] = round(cost, 2)
+    if COST_INCLUDED_KEY in details:
+        included = details[COST_INCLUDED_KEY]
+        if not isinstance(included, bool):
+            raise ValueError("Valeur « prix inclus » invalide")
+        cleaned[COST_INCLUDED_KEY] = included
+        if included:
+            # Prix inclus dans l'autre intervention : pas de prix propre.
+            cleaned["cost"] = None
     return cleaned
 
 
@@ -195,11 +206,18 @@ class ObligationManager:
                         continue
                     try:
                         cleaned = clean_details(
-                            {k: info[k] for k in DETAIL_FIELDS if k in info}
+                            {
+                                k: info[k]
+                                for k in (*DETAIL_FIELDS, COST_INCLUDED_KEY)
+                                if k in info
+                            }
                         )
                     except ValueError:
                         continue
-                    if any(v not in (None, "") for v in cleaned.values()):
+                    if any(
+                        v is True or (v is not False and v not in (None, ""))
+                        for v in cleaned.values()
+                    ):
                         details.setdefault(poele, {})[kind] = cleaned
         self._data = {
             "dates": dates,
@@ -290,6 +308,10 @@ class ObligationManager:
             self._data["notified"].pop(f"{poele}|{kind}", None)
         await self._store.async_save(self._data)
 
+    def get_cost_included(self, poele: str, kind: str) -> bool:
+        info = self._data["details"].get(poele or "", {}).get(kind) or {}
+        return info.get(COST_INCLUDED_KEY) is True
+
     def get_details(self, poele: str, kind: str) -> dict[str, Any]:
         info = self._data["details"].get(poele or "", {}).get(kind) or {}
         return {
@@ -313,6 +335,7 @@ class ObligationManager:
                     "state": None,
                     "days_left": None,
                     **self.get_details(poele, kind),
+                    "cost_included": self.get_cost_included(poele, kind),
                 }
                 if last is not None:
                     due = next_due_date(last)

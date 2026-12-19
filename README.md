@@ -170,7 +170,7 @@ Les options `show_price_chart`, `show_maintenance_chart`, `show_entretien_chart`
 - `suivi_stock_pellet.log_entretien` (`price_eur`, `season` facultative, `date` facultative, `note` facultative, `poele` facultatif) — enregistre un coût d'entretien
 - `suivi_stock_pellet.log_nettoyage` (`season` facultative, `date` facultative, `note` facultative, `poele` facultatif) — enregistre un nettoyage ; pas de `price_eur`, ce type n'a jamais de coût
 - `suivi_stock_pellet.export_csv` (`season` facultative — toutes les saisons si absente, `date_from`/`date_to` facultatives, `types` facultatif) — génère un CSV au format "journal" (utilisé en interne par le bouton "Exporter CSV")
-- `suivi_stock_pellet.set_obligation` (`kind` : `entretien` ou `ramonage`, `date` — dernière intervention — ou `clear: true` pour l'effacer, `poele` facultatif, `company`, `note` et `cost` facultatifs, indicatifs) — voir [Obligation annuelle](#obligation-annuelle)
+- `suivi_stock_pellet.set_obligation` (`kind` : `entretien` ou `ramonage`, `date` — dernière intervention — ou `clear: true` pour l'effacer, `poele` facultatif, `company`, `note`, `cost` et `cost_included` facultatifs, indicatifs ; `cost_included: true` = prix inclus dans l'autre intervention, sans coût propre) — voir [Obligation annuelle](#obligation-annuelle)
 
 ## Unités et prix (sacs / kg)
 
@@ -280,6 +280,11 @@ Section **masquable** de la carte (option `show_obligation`, **désactivée par 
 - La cellule d'échéance est **verte** les 11 premiers mois, **orange** le dernier mois (jour de l'échéance inclus), **rouge** une fois l'échéance dépassée. Une icône accompagne la couleur : coche (vert), alerte (orange), point d'exclamation (rouge). Un clic sur le titre « Obligation annuelle » masque la section, un nouveau clic l'affiche (choix mémorisé par navigateur).
 - **Aucun coût et aucune saisie d'historique** ne sont créés : les dates sont stockées à part du journal et n'ont aucun effet sur le stock, les coûts, les totaux ni l'export CSV. Les boutons Maintenance / Entretien existants restent là pour enregistrer un coût.
 - **Entreprise, note et coût (facultatifs)** : le formulaire de chaque ligne permet de noter l'entreprise intervenue, une note et un coût. Ce sont de simples informations : elles n'entrent dans aucun calcul (échéance, couleurs, dépenses et totaux de la carte) ni dans le journal.
+- **Même entreprise et prix global pour l'entretien et le ramonage** : quand une seule entreprise fait les deux interventions pour un prix unique, saisis l'entreprise et le prix sur **une** des deux lignes, puis coche **« Même entreprise et même prix pour l'autre intervention »**. À l'enregistrement, l'autre ligne reprend l'entreprise et affiche **« prix inclus »** à la place d'un montant, donc le prix n'apparaît qu'une fois. Si l'autre intervention n'a pas encore de date, un champ te demande sa date (elle n'est jamais supposée identique). Sur la ligne « prix inclus », la case **« Prix inclus dans l'autre intervention »** permet de la libérer pour y saisir un prix. Comme le reste de ces informations, c'est purement indicatif : aucun calcul n'est modifié.
+
+  <img width="400" alt="Formulaire de l'entretien avec la case « Même entreprise et même prix pour l'autre intervention »" src="https://raw.githubusercontent.com/cyclope205/suivi-stock-pellet/main/docs/screenshots/obligation-prix-partage.png" />
+  <img width="400" alt="Ligne Ramonage affichant « prix inclus » et sa case « Prix inclus dans l'autre intervention »" src="https://raw.githubusercontent.com/cyclope205/suivi-stock-pellet/main/docs/screenshots/obligation-prix-inclus.png" />
+
 - **Plusieurs poêles** : chaque poêle a ses propres dates. Une carte dédiée à un poêle n'affiche que ses deux lignes ; sans poêle dédié et avec au moins 2 poêles configurés, une paire de lignes est affichée par poêle.
 
 ### Notifications
@@ -324,7 +329,7 @@ Vue d'ensemble :
 
   <img width="600" alt="Boutons avec Nettoyage" src="https://raw.githubusercontent.com/cyclope205/suivi-stock-pellet/main/docs/screenshots/screenshot-1793613129575-a3b5c3aa.png" />
 
-- Historique des dernières entrées, modifiable (crayon) et supprimable (corbeille, avec confirmation).
+- Historique des dernières entrées, **trié par date** (la plus récente en haut, même pour une saisie ajoutée après coup avec une date passée), modifiable (crayon) et supprimable (corbeille, avec confirmation). Le tri ne concerne que l'affichage : le journal garde l'ordre de saisie et aucun calcul n'est modifié.
 - Les formulaires Achat/Consommation acceptent une date libre (passée ou future), ce qui permet de reconstruire une saison passée entièrement après coup ; ils incluent un champ "Saison" optionnel pour rattacher la saisie à une saison différente de celle déduite de la date, et le formulaire Achat propose un champ "prix total du bon de livraison" en alternative au prix par sac.
 - Graphique "Évolution de la consommation" avec deux courbes superposables (sacs consommés / coût en €) et boutons pour n'afficher que l'une des deux ; sa valeur mensuelle s'affiche directement sur le graphique quand une seule courbe est visible.
 

@@ -253,6 +253,7 @@ SET_OBLIGATION_SCHEMA = vol.Schema(
         vol.Optional("company"): vol.Any(None, cv.string),
         vol.Optional("note"): vol.Any(None, cv.string),
         vol.Optional("cost"): vol.Any(None, "", vol.Coerce(float)),
+        vol.Optional("cost_included"): cv.boolean,
     }
 )
 
@@ -313,7 +314,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             raise ServiceValidationError(
                 "Indique soit une date, soit clear: true pour l'effacer"
             )
-        details = {k: call.data[k] for k in ("company", "note", "cost") if k in call.data}
+        details = {k: call.data[k] for k in ("company", "note", "cost", "cost_included") if k in call.data}
         if clear and details:
             raise ServiceValidationError(
                 "Entreprise, note et coût ne peuvent pas accompagner un effacement"
